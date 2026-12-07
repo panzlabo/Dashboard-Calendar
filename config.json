@@ -1,16 +1,71 @@
 {
   "pool": {
-    "price": 990,
-    "months": 16,
-    "start_date": null,
+    "periods": [
+      {
+        "name": "Parziale",
+        "start": "2026-09-07",
+        "end": "2026-12-07",
+        "price": 325
+      },
+      {
+        "name": "Abbonamento 16 mesi",
+        "start": "2026-12-08",
+        "end": "2028-04-08",
+        "price": 990
+      }
+    ],
     "single_entry_price": null,
     "inactivity_days": 10,
-    "expiry_alert_days": [30, 7, 1],
-    "cost_targets": [10, 8, 6, 5]
+    "expiry_alert_days": [
+      30,
+      7,
+      1
+    ],
+    "cost_targets": [
+      10,
+      8,
+      6,
+      5
+    ]
   },
+  "workouts": [
+    {
+      "name": "Acquagym",
+      "match": "acquagym",
+      "pool_entry": true,
+      "special": true,
+      "default_minutes": 45,
+      "color": "#E8A317"
+    },
+    {
+      "name": "Piscina",
+      "match": "^piscina\\b",
+      "pool_entry": true,
+      "default_minutes": 30,
+      "color": "#039BE5"
+    },
+    {
+      "name": "Palestra",
+      "match": "^palestra\\b",
+      "pool_entry": false,
+      "default_minutes": 60,
+      "color": "#7E57C2"
+    },
+    {
+      "name": "Vogatore",
+      "match": "^vogatore\\b",
+      "pool_entry": false,
+      "default_minutes": 30,
+      "color": "#00897B"
+    }
+  ],
   "tennis": {
-    "activities": ["Tennis"],
+    "activities": [
+      "Tennis"
+    ],
     "string_alert_hours": 15,
-    "string_warn_hours": 12
-  }
+    "string_warn_hours": 12,
+    "color": "#0B8043"
+  },
+  "decisions": {}
 }

@@ -5,34 +5,51 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Dashboard sport</title>
 <style>
-:root{--bg:#f4f5f7;--card:#fff;--fg:#1b1f24;--muted:#5b6470;--line:#e1e4e8;--pool:#039BE5;--ten:#0B8043;--warn:#B06000;--bad:#C5221F;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#14171a;--card:#1f2428;--fg:#e8eaed;--muted:#9aa3ad;--line:#333a41;--pool:#4FC3F7;--ten:#5BB974;--warn:#F2A33A;--bad:#F28B82;color-scheme:dark}}
-:root[data-theme="dark"]{--bg:#14171a;--card:#1f2428;--fg:#e8eaed;--muted:#9aa3ad;--line:#333a41;--pool:#4FC3F7;--ten:#5BB974;--warn:#F2A33A;--bad:#F28B82;color-scheme:dark}
+:root{--bg:#f4f5f7;--card:#fff;--fg:#1b1f24;--muted:#5b6470;--line:#e1e4e8;--pool:#039BE5;--onpool:#fff;--ten:#0B8043;--warn:#B06000;--bad:#C5221F;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#14171a;--card:#1f2428;--fg:#e8eaed;--muted:#9aa3ad;--line:#333a41;--pool:#4FC3F7;--onpool:#0b1d26;--ten:#5BB974;--warn:#F2A33A;--bad:#F28B82;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#14171a;--card:#1f2428;--fg:#e8eaed;--muted:#9aa3ad;--line:#333a41;--pool:#4FC3F7;--onpool:#0b1d26;--ten:#5BB974;--warn:#F2A33A;--bad:#F28B82;color-scheme:dark}
 html{scroll-padding-top:env(safe-area-inset-top,0px)}
 body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 main{max-width:980px;margin:0 auto;padding:18px 14px 40px;display:grid;gap:14px}
 header{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:6px}
 h1{font-size:22px;margin:0}
-h2{font-size:13px;margin:0 0 10px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
-h3{margin:0 0 4px;font-size:17px}
+h2{font-size:13px;margin:14px 0 8px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+section>h2:first-child,.card>h2:first-child{margin-top:0}
+h3{margin:6px 0 4px;font-size:17px}
 p{margin:6px 0}
+a{color:var(--pool)}
+code{font-size:13px;background:var(--bg);padding:1px 5px;border-radius:5px;word-break:break-word}
 .muted{color:var(--muted);font-size:14px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px}
-.grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(270px,1fr))}
+.grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(250px,1fr))}
 .big{font-size:34px;font-weight:700;line-height:1.1}
 .big small{font-size:15px;font-weight:500;color:var(--muted)}
 .prog{height:10px;border-radius:6px;background:var(--line);overflow:hidden;margin:10px 0}
 .prog span{display:block;height:100%;border-radius:6px}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
 .chip{font-size:13px;padding:4px 10px;border-radius:14px;border:1px solid var(--line)}
+.chip i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px}
 .banner{padding:12px 14px;border-radius:12px;border:1px solid;font-size:15px;background:var(--card)}
 .banner.bad{color:var(--bad);border-color:var(--bad)}
 .banner.warn{color:var(--warn);border-color:var(--warn)}
-.bars{display:flex;gap:4px;margin-top:10px}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
+.tab{font:inherit;font-size:14px;padding:6px 12px;border-radius:16px;border:1px solid var(--line);background:none;color:var(--fg);cursor:pointer}
+.tab.on{background:var(--pool);color:var(--onpool);border-color:var(--pool)}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:12px 0}
+.tile{border:1px solid var(--line);border-radius:12px;padding:10px}
+.tile b{display:block;font-size:18px}
+.tile span{font-size:12px;color:var(--muted)}
+.bars{display:flex;gap:4px;margin-top:6px}
 .b{flex:1;text-align:center;font-size:11px;color:var(--muted);min-width:0}
 .b em{display:block;font-style:normal;height:14px}
-.col{height:70px;display:flex;align-items:flex-end}
+.col{height:80px;display:flex;align-items:flex-end}
 .col span{display:block;width:100%;border-radius:4px 4px 0 0;min-height:2px}
+.col.st{flex-direction:column-reverse;align-items:stretch;justify-content:flex-start}
+.col.st span{border-radius:0}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:right;padding:6px 4px;border-top:1px solid var(--line);white-space:nowrap}
+th:first-child,td:first-child{text-align:left;text-transform:capitalize}
+th{color:var(--muted);font-weight:500;font-size:12px;border-top:0}
 ul{list-style:none;margin:0;padding:0}
 li{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid var(--line);font-size:15px}
 li:first-child{border-top:0}
@@ -43,85 +60,159 @@ li i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:8p
 <main>
   <header><h1>Dashboard sport</h1><span class="muted" id="upd"></span></header>
   <div id="alerts" style="display:grid;gap:8px"></div>
+  <section class="card" id="pending" hidden></section>
   <section class="card" id="pool"></section>
+  <section class="card" id="time"></section>
+  <section id="oth" hidden><h2>Altre attività</h2><div class="grid" id="others"></div></section>
   <section><h2>Racchette</h2><div class="grid" id="rackets"></div></section>
-  <section class="card"><h2>Ore di gioco per mese</h2><div id="tbars"></div></section>
   <section class="card"><h2>Ultime attività</h2><ul id="recent"></ul></section>
 </main>
 <script>
 const EMBEDDED = null;
+let D, SEL = null;
 const $ = s => document.querySelector(s);
 const nf = (n, d = 0) => n == null ? "–" : Number(n).toLocaleString("it-IT", {minimumFractionDigits: d, maximumFractionDigits: d});
 const eur = n => n == null ? "–" : nf(n, 2) + " €";
 const fd = iso => new Date(iso + "T00:00:00").toLocaleDateString("it-IT", {day: "numeric", month: "short", year: "numeric"});
-const dur = m => { const h = Math.floor(m / 60), r = m % 60; return h ? h + " h" + (r ? " " + r + " min" : "") : r + " min"; };
+const hm = m => { m = Math.round(m); const h = Math.floor(m / 60), r = m % 60; return h ? h + " h " + String(r).padStart(2, "0") + " min" : r + " min"; };
+const ml = k => new Date(k + "-01T00:00:00").toLocaleDateString("it-IT", {month: "long", year: "numeric"});
+const ms = k => new Date(k + "-01T00:00:00").toLocaleDateString("it-IT", {month: "short"});
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
+const WD = ["lunedì", "martedì", "mercoledì", "giovedì", "venerdì", "sabato", "domenica"];
+const WS = ["Lun", "Mar", "Mer", "Gio", "Ven", "Sab", "Dom"];
 
-function byMonth(items, val, base) {
-  const out = [];
-  for (let i = 11; i >= 0; i--) {
-    const d = new Date(base.getFullYear(), base.getMonth() - i, 1);
-    out.push({key: d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0"),
-              label: d.toLocaleDateString("it-IT", {month: "short"}), v: 0});
-  }
-  items.forEach(x => { const o = out.find(o => o.key === x.date.slice(0, 7)); if (o) o.v += val(x); });
-  return out;
-}
 function bars(items, color, dec) {
   const max = Math.max(...items.map(i => i.v), 1);
   return '<div class="bars">' + items.map(i =>
-    `<div class="b"><em>${i.v ? nf(i.v, dec) : ""}</em><div class="col"><span style="height:${i.v / max * 100}%;background:${color}"></span></div>${i.label}</div>`
-  ).join("") + "</div>";
+    `<div class="b"><em>${i.v ? nf(i.v, dec) : ""}</em><div class="col"><span style="height:${i.v / max * 100}%;background:${color}"></span></div>${i.label}</div>`).join("") + "</div>";
+}
+function trend(curve) {
+  const c = curve.slice(curve.length > 10 ? 4 : 0), v = c.map(x => x.cost);
+  const W = 300, H = 70, mx = Math.max(...v), mn = Math.min(...v);
+  const pts = v.map((x, i) => (i / (v.length - 1) * W).toFixed(1) + "," + (H - 4 - (x - mn) / (mx - mn || 1) * (H - 8)).toFixed(1)).join(" ");
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}" preserveAspectRatio="none" role="img" aria-label="Andamento del costo per ingresso"><polyline points="${pts}" fill="none" stroke="var(--pool)" stroke-width="2" vector-effect="non-scaling-stroke"/></svg><div class="muted" style="display:flex;justify-content:space-between"><span>${eur(v[0])}</span><span>${eur(v[v.length - 1])}</span></div>`;
 }
 
-function render(d) {
-  const base = new Date(d.today + "T00:00:00"), p = d.pool;
-  $("#upd").textContent = EMBEDDED ? "Dati di esempio" :
-    "Dati aggiornati al " + new Date(d.generated_at).toLocaleString("it-IT", {dateStyle: "medium", timeStyle: "short"});
+function periodHTML(p) {
+  const pct = p.total_days ? Math.min(100, p.elapsed / p.total_days * 100) : 0;
+  let when;
+  if (p.status === "current") when = p.days_left > 0 ? `Mancano ${p.days_left} giorni (fino al ${fd(p.end)})` : `Ultimo giorno oggi (${fd(p.end)})`;
+  else if (p.status === "closed") when = `Concluso il ${fd(p.end)}`;
+  else when = `Parte ${p.days_to_start === 1 ? "domani" : "tra " + p.days_to_start + " giorni"} (${fd(p.start)}) e dura fino al ${fd(p.end)}`;
+  const hero = p.entries
+    ? `<div class="big" style="color:var(--pool)">${eur(p.cost_per_entry)} <small>per ingresso</small></div>
+       <p class="muted">${eur(p.price)} per ${p.entries} ingressi${p.special ? ` (di cui ${p.special} acquagym ★)` : ""} · ${eur(p.cost_per_hour)} all’ora</p>`
+    : `<div class="big" style="color:var(--pool)">–</div><p class="muted">${eur(p.price)} · nessun ingresso ancora</p>`;
+  const proj = p.status !== "closed" ? `<p>Con il ritmo attuale (${nf(p.pace, 1)} a settimana) arriverai a circa <b>${nf(p.projected_entries)}</b> ingressi e <b>${nf(p.projected_minutes / 60)} ore</b>: <b>${eur(p.projected_cost)}</b> per ingresso e <b>${eur(p.projected_cost_hour)}</b> all’ora a fine abbonamento.</p>` : "";
+  const chips = p.status !== "closed" ? '<div class="chips">' + p.targets.map(t => `<span class="chip">${t.missing ? `${nf(t.target)} € tra ${t.missing} ingressi${t.per_week ? ` (${nf(t.per_week, 1)}/sett.)` : ""}` : `✓ sotto ${nf(t.target)} €`}</span>`).join("") + "</div>" : "";
+  const single = p.single_entry_price ? `<p>Con l’ingresso singolo a ${eur(p.single_entry_price)}: ` + (p.saving >= 0 ? `hai già risparmiato <b>${eur(p.saving)}</b>.` : `mancano <b>${Math.max(p.break_even_entries - p.entries, 0)}</b> ingressi per ripagare l’abbonamento.`) + "</p>" : "";
+  const bestWd = p.weekday.some(x => x) ? WD[p.weekday.indexOf(Math.max(...p.weekday))] : null;
+  const dpe = Object.entries(p.daypart).sort((a, b) => b[1] - a[1])[0];
+  const tiles = [
+    ["Tempo totale", hm(p.minutes)],
+    ["Costo all’ora", p.cost_per_hour == null ? null : eur(p.cost_per_hour)],
+    ["Media per ingresso", p.entries ? hm(p.avg_minutes) : null],
+    ["Ingresso più lungo", p.longest ? hm(p.longest) : null],
+    ["Ingressi a settimana", p.entries ? nf(p.per_week, 1) : null],
+    ["Ultime 8 settimane", nf(D.pool.recent_pace, 1) + " a sett."],
+    ["Settimane di fila", p.streak_cur != null ? `${p.streak_cur} (record ${p.streak_best})` : p.streak_best ? `record ${p.streak_best}` : null],
+    ["Dall’ultimo ingresso", p.days_since == null ? null : p.days_since + " giorni"],
+    ["Giorno preferito", bestWd],
+    ["Fascia oraria", dpe && dpe[1] ? dpe[0] : null],
+    ["Mese migliore", p.best_month ? ml(p.best_month) : null],
+    ["Nuoto · acquagym ★", p.entries ? `${p.entries - p.special} · ${p.special}` : null]
+  ].filter(t => t[1] != null).map(t => `<div class="tile"><b>${t[1]}</b><span>${t[0]}</span></div>`).join("");
+  const rows = p.months.map(m => `<tr><td>${ml(m.key)}</td><td>${m.entries}</td><td>${hm(m.minutes)}</td><td>${m.entries ? hm(m.minutes / m.entries) : "–"}</td><td>${m.special || "–"}</td></tr>`).join("");
+  const table = p.months.length ? `<h2>Mese per mese</h2><div style="overflow-x:auto"><table><thead><tr><th>Mese</th><th>Ingressi</th><th>Tempo</th><th>Media</th><th>Acquagym ★</th></tr></thead><tbody>${rows}<tr><td><b>Totale</b></td><td><b>${p.entries}</b></td><td><b>${hm(p.minutes)}</b></td><td><b>${p.entries ? hm(p.avg_minutes) : "–"}</b></td><td><b>${p.special || "–"}</b></td></tr></tbody></table></div>` : "";
+  const charts = p.months.length ? `<div class="grid"><div><h2>Ingressi per mese</h2>${bars(p.months.map(m => ({label: ms(m.key), v: m.entries})), "var(--pool)", 0)}</div><div><h2>Ore per mese</h2>${bars(p.months.map(m => ({label: ms(m.key), v: m.minutes / 60})), "var(--pool)", 1)}</div><div><h2>Giorni della settimana</h2>${bars(p.weekday.map((v, i) => ({label: WS[i], v})), "var(--pool)", 0)}</div></div>` : "";
+  const tr = p.curve.length > 4 ? "<h2>Costo per ingresso nel tempo</h2>" + trend(p.curve) : "";
+  return `${hero}<div class="prog"><span style="width:${pct}%;background:var(--pool)"></span></div><p class="muted">${when}</p>${proj}${chips}${single}<div class="tiles">${tiles}</div>${table}${charts}${tr}`;
+}
 
+function renderPool() {
+  const pp = D.pool, t = pp.totals;
+  if (SEL === null) SEL = pp.main;
+  const p = pp.periods[SEL];
+  const tabs = pp.periods.map((x, i) => `<button class="tab${i === SEL ? " on" : ""}" data-i="${i}">${esc(x.name)}</button>`).join("");
+  const st = {current: "in corso", closed: "concluso", future: "non ancora iniziato"}[p.status];
+  $("#pool").innerHTML = `<h2>Piscina e acquagym</h2>
+    <p>Fino a oggi: <b>${eur(t.spent)}</b> spesi per <b>${t.entries}</b> ingressi, cioè <b>${eur(t.cost_per_entry)}</b> per ingresso${t.paid > t.spent ? ` · già versati ${eur(t.paid)} in totale` : ""}.</p>
+    <div class="tabs">${tabs}</div>
+    <h3>${esc(p.name)} <span class="muted">· ${fd(p.start)} – ${fd(p.end)} · ${st}</span></h3>${periodHTML(p)}`;
+  document.querySelectorAll("#pool .tab").forEach(b => b.onclick = () => { SEL = +b.dataset.i; renderPool(); });
+}
+
+function renderTime() {
+  const color = Object.fromEntries(D.cats.map(c => [c.name, c.color]));
+  const base = new Date(D.today + "T00:00:00"), cols = [];
+  for (let i = 11; i >= 0; i--) {
+    const d = new Date(base.getFullYear(), base.getMonth() - i, 1);
+    cols.push({key: d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0"), by: {}, tot: 0});
+  }
+  const byCat = {}; let total = 0;
+  D.sessions.forEach(s => {
+    total += s.minutes; byCat[s.cat] = (byCat[s.cat] || 0) + s.minutes;
+    const c = cols.find(c => c.key === s.date.slice(0, 7));
+    if (c) { c.by[s.cat] = (c.by[s.cat] || 0) + s.minutes; c.tot += s.minutes; }
+  });
+  const max = Math.max(...cols.map(c => c.tot), 1);
+  const chart = '<div class="bars">' + cols.map(c => `<div class="b"><em>${c.tot ? nf(c.tot / 60, 1) : ""}</em><div class="col st">${Object.entries(c.by).map(([k, v]) => `<span title="${esc(k)}: ${hm(v)}" style="height:${v / max * 100}%;background:${color[k] || "var(--muted)"}"></span>`).join("")}</div>${ms(c.key)}</div>`).join("") + "</div>";
+  const legend = Object.entries(byCat).sort((a, b) => b[1] - a[1]).map(([k, v]) => `<span class="chip"><i style="background:${color[k] || "var(--muted)"}"></i>${esc(k)} · ${hm(v)}</span>`).join("");
+  $("#time").innerHTML = `<h2>Tempo totale di attività</h2>
+    <div class="tiles"><div class="tile"><b>${hm(total)}</b><span>Totale registrato</span></div>
+    <div class="tile"><b>${hm(cols[11].tot)}</b><span>Questo mese</span></div>
+    <div class="tile"><b>${hm(cols[10].tot)}</b><span>Mese scorso</span></div>
+    <div class="tile"><b>${D.sessions.length}</b><span>Sessioni</span></div></div>
+    <div class="chips">${legend}</div><h2>Ore per mese (ultimi 12 mesi)</h2>${chart}`;
+}
+
+function renderRest() {
   const al = [];
-  d.tennis.rackets.forEach(r => { if (r.status !== "ok") al.push([r.status === "due" ? "bad" : "warn",
-    `${r.name}: ${nf(r.hours_since_strings, 1)} ore dall’ultimo cambio corde (limite ${r.limit}). ` +
-    (r.status === "due" ? "È ora di cambiarle." : "Si avvicina il momento di cambiarle.")]); });
-  if (p.days_left >= 0 && p.days_left <= 30) al.push(["warn", `L’abbonamento della piscina scade tra ${p.days_left} giorni (${fd(p.end)}).`]);
+  D.tennis.rackets.forEach(r => { if (r.status !== "ok") al.push([r.status === "due" ? "bad" : "warn",
+    `${esc(r.name)}: ${nf(r.hours_since_strings, 1)} ore dall’ultimo cambio corde (limite ${r.limit}). ` + (r.status === "due" ? "È ora di cambiarle." : "Si avvicina il momento di cambiarle.")]); });
+  const lp = D.pool.periods[D.pool.periods.length - 1];
+  if (lp.days_left >= 0 && lp.days_left <= 30) al.push(["warn", `L’abbonamento della piscina scade tra ${lp.days_left} giorni (${fd(lp.end)}).`]);
   $("#alerts").innerHTML = al.map(a => `<div class="banner ${a[0]}">${a[1]}</div>`).join("");
 
-  const pct = Math.min(100, Math.max(0, (p.days_total - p.days_left) / p.days_total * 100));
-  const chips = p.targets.map(t => `<span class="chip">${t.missing ? `${nf(t.target)} € tra ${t.missing} ingressi` : `✓ sotto ${nf(t.target)} €`}</span>`).join("");
-  const single = p.single_entry_price ? `<p>Con l’ingresso singolo a ${eur(p.single_entry_price)}: ` +
-    (p.saving >= 0 ? `hai già risparmiato <b>${eur(p.saving)}</b>.` : `mancano <b>${Math.max(p.break_even_entries - p.entries, 0)}</b> ingressi per ripagare l’abbonamento.`) + "</p>" : "";
-  $("#pool").innerHTML = `<h2>Piscina · abbonamento di ${p.months} mesi da ${eur(p.price)}</h2>
-    <div class="big" style="color:var(--pool)">${eur(p.cost_per_entry)} <small>per ingresso</small></div>
-    <p class="muted">${p.entries} ingressi dal ${fd(p.start)} · media ${p.avg_minutes} minuti · ${nf(p.per_week, 1)} a settimana</p>
-    <div class="prog"><span style="width:${pct}%;background:var(--pool)"></span></div>
-    <p class="muted">${p.days_left >= 0 ? `Mancano ${p.days_left} giorni alla scadenza (${fd(p.end)})` : `Abbonamento scaduto il ${fd(p.end)}`}</p>
-    <p>Con questo ritmo arriverai a circa <b>${nf(p.projected_entries)}</b> ingressi: <b>${eur(p.projected_cost)}</b> ciascuno a fine abbonamento.</p>
-    <div class="chips">${chips}</div>${single}
-    <h2 style="margin-top:14px">Ingressi per mese</h2>${bars(byMonth(p.sessions, () => 1, base), "var(--pool)", 0)}`;
+  const pe = $("#pending");
+  if (D.pending && D.pending.length) {
+    pe.hidden = false;
+    pe.innerHTML = `<h2>Da confermare</h2><p>Questi eventi per tutto il giorno non sono conteggiati. Vuoi includerli?</p>
+      <ul>${D.pending.map(x => `<li><span>${esc(x.title)}</span><span class="muted">${fd(x.date)}</span></li>`).join("")}</ul>
+      <p class="muted">Apri <code>config.json</code> e in <code>decisions</code> scrivi, per esempio, <code>"${esc(D.pending[0].title)}": "Piscina"</code> (oppure <code>"ignora"</code>).${D.config_url ? ` <a href="${D.config_url}" rel="noopener">Apri config.json</a>` : ""}</p>`;
+  } else pe.hidden = true;
+
+  $("#oth").hidden = !D.others.length;
+  $("#others").innerHTML = D.others.map(o => `<article class="card"><h3>${esc(o.name)}</h3><div class="big">${hm(o.minutes)}</div><p class="muted">${o.sessions} sessioni · media ${hm(o.avg_minutes)} · ultima il ${fd(o.last)}</p></article>`).join("");
 
   const col = {ok: "var(--ten)", warn: "var(--warn)", due: "var(--bad)"};
-  $("#rackets").innerHTML = d.tennis.rackets.length ? d.tennis.rackets.map(r => {
+  $("#rackets").innerHTML = D.tennis.rackets.length ? D.tennis.rackets.map(r => {
     const w = Math.min(100, r.hours_since_strings / r.limit * 100);
     const st = r.status === "due" ? "Corde da cambiare" : `Mancano circa ${nf(r.limit - r.hours_since_strings, 1)} ore`;
-    return `<article class="card"><h3>${r.name}</h3>
+    return `<article class="card"><h3>${esc(r.name)}</h3>
       <div class="big" style="color:${col[r.status]}">${nf(r.hours_since_strings, 1)} <small>/ ${r.limit} ore</small></div>
       <div class="prog"><span style="width:${w}%;background:${col[r.status]}"></span></div>
       <p><b style="color:${col[r.status]}">${st}</b></p>
       <p class="muted">${r.last_strings ? "Ultimo cambio corde: " + fd(r.last_strings) : "Nessun cambio corde registrato"} · totale ${nf(r.hours_total, 1)} ore in ${r.sessions} sessioni</p></article>`;
-  }).join("") : '<div class="card muted">Nessuna sessione trovata nel calendario.</div>';
+  }).join("") : '<div class="card muted">Nessuna sessione di tennis trovata nel calendario.</div>';
 
-  $("#tbars").innerHTML = bars(byMonth(d.tennis.sessions, s => s.minutes / 60, base), "var(--ten)", 1);
-
+  const color = Object.fromEntries(D.cats.map(c => [c.name, c]));
   const items = [
-    ...p.sessions.map(s => ({date: s.date, time: s.time, t: `Piscina ${s.minutes} minuti`, c: "var(--pool)"})),
-    ...d.tennis.sessions.map(s => ({date: s.date, time: s.time, t: `${s.activity} ${dur(s.minutes)} – ${s.racket}`, c: "var(--ten)"})),
-    ...d.tennis.changes.map(s => ({date: s.date, time: s.time, t: `Corde cambiate – ${s.racket}`, c: "var(--warn)"}))
+    ...D.sessions.map(s => ({date: s.date, time: s.time, c: (color[s.cat] || {}).color || "var(--muted)",
+      t: esc(s.cat) + (color[s.cat] && color[s.cat].special ? " ★" : "") + " " + hm(s.minutes) + (s.racket ? " – " + esc(s.racket) : "")})),
+    ...D.tennis.changes.map(s => ({date: s.date, time: s.time, c: "var(--warn)", t: "Corde cambiate – " + esc(s.racket)}))
   ].sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time)).slice(0, 10);
   $("#recent").innerHTML = items.map(i => `<li><span><i style="background:${i.c}"></i>${i.t}</span><span class="muted">${fd(i.date)}</span></li>`).join("");
 }
 
+function render() {
+  $("#upd").textContent = EMBEDDED ? "Dati di esempio" : "Dati aggiornati al " + new Date(D.generated_at).toLocaleString("it-IT", {dateStyle: "medium", timeStyle: "short"});
+  renderPool(); renderTime(); renderRest();
+}
+
 (async () => {
-  try { render(EMBEDDED || await (await fetch("data.json?" + Date.now())).json()); }
-  catch (e) { document.querySelector("main").innerHTML = '<div class="card"><h3>Dati non disponibili</h3><p class="muted">Non riesco a leggere data.json. Controlla che l’aggiornamento automatico sia andato a buon fine.</p></div>'; }
+  try { D = EMBEDDED || await (await fetch("data.json?" + Date.now())).json(); render(); }
+  catch (e) { document.querySelector("main").innerHTML = '<div class="card"><h3>Dati non disponibili</h3><p class="muted">Non riesco a leggere data.json. Controlla che l’aggiornamento automatico sia andato a buon fine.</p></div>'; console.error(e); }
 })();
 </script>
 </body>
