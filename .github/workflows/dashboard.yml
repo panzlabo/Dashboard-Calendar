@@ -1,0 +1,470 @@
+name: Dashboard sport
+on:
+  schedule:
+    - cron: "7 */2 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+concurrency:
+  group: dashboard
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Scrivi i file della dashboard
+        run: |
+          mkdir -p "$(dirname "update.py")"
+          cat > "update.py" <<'__EOF__'
+          #!/usr/bin/env python3
+          """Legge il calendario (link iCal segreto), calcola le statistiche e invia gli alert."""
+          import calendar, json, math, os, re, smtplib, ssl, urllib.request
+          from datetime import date, datetime, timezone
+          from email.message import EmailMessage
+
+          ROOT = os.path.dirname(os.path.abspath(__file__))
+
+
+          def env(k, d=None):
+              return os.environ.get(k) or d
+
+
+          DEFAULTS = {
+              "pool": {"price": 990, "months": 16, "start_date": None, "single_entry_price": None,
+                       "inactivity_days": 10, "expiry_alert_days": [30, 7, 1], "cost_targets": [10, 8, 6, 5]},
+              "tennis": {"activities": ["Tennis"], "string_alert_hours": 15, "string_warn_hours": 12},
+          }
+
+
+          def load_json(name, default):
+              p = os.path.join(ROOT, name)
+              if os.path.exists(p):
+                  with open(p, encoding="utf-8") as f:
+                      return json.load(f)
+              return default
+
+
+          def add_months(d, n):
+              y, m = divmod(d.month - 1 + n, 12)
+              y += d.year
+              m += 1
+              return date(y, m, min(d.day, calendar.monthrange(y, m)[1]))
+
+
+          def fmt(x, dec=1):
+              return f"{x:.{dec}f}".replace(".", ",")
+
+
+          # ---------- lettura del calendario ----------
+          def fetch_ics():
+              if env("ICS_FILE"):
+                  with open(env("ICS_FILE"), encoding="utf-8") as f:
+                      return f.read()
+              req = urllib.request.Request(env("ICAL_URL"), headers={"User-Agent": "dashboard-sport"})
+              return urllib.request.urlopen(req, timeout=60).read().decode("utf-8")
+
+
+          def unesc(v):
+              return re.sub(r"\\(.)", lambda m: "\n" if m.group(1) in "nN" else m.group(1), v)
+
+
+          def parse_ics(text):
+              text = text.replace("\r\n", "\n").replace("\r", "\n")
+              lines = []
+              for l in text.split("\n"):
+                  if l[:1] in (" ", "\t") and lines:
+                      lines[-1] += l[1:]
+                  else:
+                      lines.append(l)
+              events, cur = [], None
+              for l in lines:
+                  if l == "BEGIN:VEVENT":
+                      cur = {}
+                  elif l == "END:VEVENT":
+                      if cur is not None:
+                          events.append(cur)
+                      cur = None
+                  elif cur is not None and ":" in l:
+                      k, v = l.split(":", 1)
+                      name = k.split(";")[0].upper()
+                      if name in ("SUMMARY", "DESCRIPTION", "DTSTART", "STATUS"):
+                          cur.setdefault(name, unesc(v))
+              return events
+
+
+          def when(ev):
+              ds = ev.get("DTSTART", "")
+              d = datetime.strptime(ds[:8], "%Y%m%d").date()
+              m = re.search(r"Orario:\s*(\d{1,2}):(\d{2})", ev.get("DESCRIPTION", ""))
+              if m:
+                  hh, mm = int(m.group(1)), int(m.group(2))
+              elif "T" in ds:
+                  hh, mm = int(ds[9:11]), int(ds[11:13])
+              else:
+                  hh = mm = 0
+              return d, "%02d:%02d" % (hh, mm)
+
+
+          DUR = r"(?:\d+\s+(?:ora|ore)(?:\s+e\s+\d+\s+minuti)?|\d+\s+minuti)"
+          POOL_RE = re.compile(r"^\s*Piscina\s+(\d+)\s+minuti\s*$", re.I)
+          GAME_RE = re.compile(r"^\s*(?P<act>.+?)\s+(?P<dur>" + DUR + r")\s+[–-]\s+(?P<racket>.+?)\s*$", re.I)
+          STR_RE = re.compile(r"^\s*Corde cambiate\s+[–-]\s+(?P<racket>.+?)\s*$", re.I)
+
+
+          def minutes_of(s):
+              h = re.search(r"(\d+)\s+or[ae]", s)
+              m = re.search(r"(\d+)\s+minuti", s)
+              return (int(h.group(1)) * 60 if h else 0) + (int(m.group(1)) if m else 0)
+
+
+          # ---------- notifiche ----------
+          def send_ntfy(title, msg, prio, tags):
+              topic = env("NTFY_TOPIC")
+              if not topic:
+                  return False
+              body = {"topic": topic, "title": title, "message": msg, "priority": prio, "tags": tags}
+              if env("MAIL_TO") and not env("SMTP_HOST"):
+                  body["email"] = env("MAIL_TO")  # inoltro email tramite ntfy
+              headers = {"Content-Type": "application/json"}
+              if env("NTFY_TOKEN"):
+                  headers["Authorization"] = "Bearer " + env("NTFY_TOKEN")
+              req = urllib.request.Request(env("NTFY_SERVER", "https://ntfy.sh").rstrip("/"),
+                                           data=json.dumps(body).encode("utf-8"), headers=headers, method="POST")
+              urllib.request.urlopen(req, timeout=30).read()
+              return True
+
+
+          def send_mail(title, msg):
+              host, to = env("SMTP_HOST"), env("MAIL_TO")
+              if not (host and to):
+                  return False
+              port, user, pw = int(env("SMTP_PORT", "465")), env("SMTP_USER"), env("SMTP_PASS")
+              m = EmailMessage()
+              m["Subject"], m["From"], m["To"] = title, env("MAIL_FROM", user or to), to
+              m.set_content(msg)
+              ctx = ssl.create_default_context()
+              if port == 465:
+                  with smtplib.SMTP_SSL(host, port, context=ctx, timeout=30) as s:
+                      if user:
+                          s.login(user, pw)
+                      s.send_message(m)
+              else:
+                  with smtplib.SMTP(host, port, timeout=30) as s:
+                      s.starttls(context=ctx)
+                      if user:
+                          s.login(user, pw)
+                      s.send_message(m)
+              return True
+
+
+          def notify(title, msg, prio=3, tags=None):
+              ok = False
+              for fn, args in ((send_ntfy, (title, msg, prio, tags or [])), (send_mail, (title, msg))):
+                  try:
+                      ok = fn(*args) or ok
+                  except Exception as e:
+                      print("Errore invio", fn.__name__, "->", e)
+              return ok
+
+
+          # ---------- calcolo ----------
+          def main():
+              cfg = {k: {**v, **load_json("config.json", {}).get(k, {})} for k, v in DEFAULTS.items()}
+              pc, tc = cfg["pool"], cfg["tennis"]
+              today = date.fromisoformat(env("TODAY")) if env("TODAY") else date.today()
+              acts = {a.lower() for a in tc["activities"]}
+
+              pool, games, changes = [], [], []
+              for ev in parse_ics(fetch_ics()):
+                  if ev.get("STATUS", "").upper() == "CANCELLED":
+                      continue
+                  title = (ev.get("SUMMARY") or "").strip()
+                  try:
+                      d, t = when(ev)
+                  except Exception:
+                      continue
+                  base = {"date": d.isoformat(), "time": t}
+                  m = POOL_RE.match(title)
+                  if m:
+                      pool.append({**base, "minutes": int(m.group(1))})
+                      continue
+                  m = STR_RE.match(title)
+                  if m:
+                      changes.append({**base, "racket": m.group("racket")})
+                      continue
+                  m = GAME_RE.match(title)
+                  if m and m.group("act").lower() in acts:
+                      games.append({**base, "minutes": minutes_of(m.group("dur")),
+                                    "racket": m.group("racket"), "activity": m.group("act")})
+              for lst in (pool, games, changes):
+                  lst.sort(key=lambda x: (x["date"], x["time"]))
+
+              # racchette
+              limit, warn = tc["string_alert_hours"], tc["string_warn_hours"]
+              rackets = []
+              for n in sorted({g["racket"] for g in games} | {c["racket"] for c in changes}):
+                  gs = [g for g in games if g["racket"] == n]
+                  ch = [c for c in changes if c["racket"] == n]
+                  last = max((c["date"] + " " + c["time"] for c in ch), default=None)
+                  since = sum(g["minutes"] for g in gs if last is None or g["date"] + " " + g["time"] > last) / 60
+                  rackets.append({
+                      "name": n, "sessions": len(gs), "hours_total": round(sum(g["minutes"] for g in gs) / 60, 2),
+                      "hours_since_strings": round(since, 2), "last_strings": last[:10] if last else None,
+                      "cycle": last or "inizio", "limit": limit, "warn": warn,
+                      "status": "due" if since >= limit else "warn" if since >= warn else "ok"})
+
+              # piscina
+              price, months = pc["price"], pc["months"]
+              if pc["start_date"]:
+                  start = date.fromisoformat(pc["start_date"])
+              else:
+                  start = date.fromisoformat(pool[0]["date"]) if pool else today
+              pin = [p for p in pool if p["date"] >= start.isoformat()]
+              n = len(pin)
+              end = add_months(start, months)
+              total_days, left = (end - start).days, (end - today).days
+              elapsed = max((today - start).days, 0)
+              per_week = n / max(elapsed, 7) * 7
+              proj = n + per_week / 7 * max(left, 0)
+              sp = pc["single_entry_price"]
+              poold = {
+                  "price": price, "months": months, "start": start.isoformat(), "end": end.isoformat(),
+                  "days_left": left, "days_total": total_days, "entries": n,
+                  "avg_minutes": round(sum(p["minutes"] for p in pin) / n) if n else 0,
+                  "cost_per_entry": round(price / n, 2) if n else None,
+                  "per_week": round(per_week, 2), "projected_entries": round(proj) if proj else None,
+                  "projected_cost": round(price / proj, 2) if proj else None,
+                  "targets": [{"target": t, "missing": max(math.ceil(price / t) - n, 0)} for t in pc["cost_targets"]],
+                  "single_entry_price": sp,
+                  "break_even_entries": math.ceil(price / sp) if sp else None,
+                  "saving": round(n * sp - price, 2) if sp else None,
+                  "sessions": pin}
+
+              data = {"generated_at": datetime.now(timezone.utc).isoformat(timespec="minutes"),
+                      "today": today.isoformat(), "pool": poold,
+                      "tennis": {"rackets": rackets, "sessions": games, "changes": changes}}
+
+              os.makedirs(os.path.join(ROOT, "docs"), exist_ok=True)
+              old = load_json("docs/data.json", {})
+              strip = lambda d: {k: v for k, v in d.items() if k != "generated_at"}
+              if strip(old) != strip(data):
+                  with open(os.path.join(ROOT, "docs", "data.json"), "w", encoding="utf-8") as f:
+                      json.dump(data, f, ensure_ascii=False, indent=1)
+                  print("data.json aggiornato")
+              else:
+                  print("Nessuna novità nei dati")
+
+              # alert
+              alerts = []
+              for r in rackets:
+                  if r["status"] != "ok":
+                      due = r["status"] == "due"
+                      alerts.append((f"corde:{r['name']}:{r['cycle']}:{r['status']}",
+                                     "Racchetta: è ora di cambiare le corde" if due else "Racchetta: corde quasi da cambiare",
+                                     f"{r['name']}: {fmt(r['hours_since_strings'])} ore dall’ultimo cambio corde (limite {limit}).",
+                                     4 if due else 3, ["tennis"]))
+              lv = [t for t in sorted(pc["expiry_alert_days"]) if 0 <= left <= t]
+              if lv:
+                  alerts.append((f"scadenza:{end}:{lv[0]}", "Piscina: abbonamento in scadenza",
+                                 f"L’abbonamento scade tra {left} giorni ({end.strftime('%d/%m/%Y')}). "
+                                 f"Costo attuale per ingresso: {fmt(price / n, 2) if n else '–'} €.", 3, ["swimmer"]))
+              if pc["inactivity_days"] and pin and left >= 0:
+                  last = date.fromisoformat(pin[-1]["date"])
+                  gap = (today - last).days
+                  if gap >= pc["inactivity_days"]:
+                      alerts.append((f"inattivita:{last}", "Piscina: è un po’ che non vai",
+                                     f"Sono {gap} giorni dall’ultimo ingresso ({last.strftime('%d/%m')}). "
+                                     f"Ogni ingresso in più abbassa il costo, ora a {fmt(price / n, 2)} €.", 2, ["swimmer"]))
+
+              state = load_json("state.json", {"sent": []})
+              changed = not os.path.exists(os.path.join(ROOT, "state.json"))
+              for key, title, msg, prio, tags in alerts:
+                  if key in state["sent"]:
+                      continue
+                  print("ALERT:", title, "|", msg)
+                  if notify(title, msg, prio, tags):
+                      state["sent"].append(key)
+                      changed = True
+              if changed:
+                  state["sent"] = state["sent"][-500:]
+                  with open(os.path.join(ROOT, "state.json"), "w", encoding="utf-8") as f:
+                      json.dump(state, f, ensure_ascii=False, indent=1)
+
+
+          if __name__ == "__main__":
+              main()
+          __EOF__
+          mkdir -p "$(dirname "docs/index.html")"
+          cat > "docs/index.html" <<'__EOF__'
+          <!DOCTYPE html>
+          <html lang="it">
+          <head>
+          <meta charset="utf-8">
+          <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+          <title>Dashboard sport</title>
+          <style>
+          :root{--bg:#f4f5f7;--card:#fff;--fg:#1b1f24;--muted:#5b6470;--line:#e1e4e8;--pool:#039BE5;--ten:#0B8043;--warn:#B06000;--bad:#C5221F;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+          @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#14171a;--card:#1f2428;--fg:#e8eaed;--muted:#9aa3ad;--line:#333a41;--pool:#4FC3F7;--ten:#5BB974;--warn:#F2A33A;--bad:#F28B82;color-scheme:dark}}
+          :root[data-theme="dark"]{--bg:#14171a;--card:#1f2428;--fg:#e8eaed;--muted:#9aa3ad;--line:#333a41;--pool:#4FC3F7;--ten:#5BB974;--warn:#F2A33A;--bad:#F28B82;color-scheme:dark}
+          html{scroll-padding-top:env(safe-area-inset-top,0px)}
+          body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+          main{max-width:980px;margin:0 auto;padding:18px 14px 40px;display:grid;gap:14px}
+          header{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:6px}
+          h1{font-size:22px;margin:0}
+          h2{font-size:13px;margin:0 0 10px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+          h3{margin:0 0 4px;font-size:17px}
+          p{margin:6px 0}
+          .muted{color:var(--muted);font-size:14px}
+          .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px}
+          .grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(270px,1fr))}
+          .big{font-size:34px;font-weight:700;line-height:1.1}
+          .big small{font-size:15px;font-weight:500;color:var(--muted)}
+          .prog{height:10px;border-radius:6px;background:var(--line);overflow:hidden;margin:10px 0}
+          .prog span{display:block;height:100%;border-radius:6px}
+          .chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+          .chip{font-size:13px;padding:4px 10px;border-radius:14px;border:1px solid var(--line)}
+          .banner{padding:12px 14px;border-radius:12px;border:1px solid;font-size:15px;background:var(--card)}
+          .banner.bad{color:var(--bad);border-color:var(--bad)}
+          .banner.warn{color:var(--warn);border-color:var(--warn)}
+          .bars{display:flex;gap:4px;margin-top:10px}
+          .b{flex:1;text-align:center;font-size:11px;color:var(--muted);min-width:0}
+          .b em{display:block;font-style:normal;height:14px}
+          .col{height:70px;display:flex;align-items:flex-end}
+          .col span{display:block;width:100%;border-radius:4px 4px 0 0;min-height:2px}
+          ul{list-style:none;margin:0;padding:0}
+          li{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid var(--line);font-size:15px}
+          li:first-child{border-top:0}
+          li i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:8px}
+          </style>
+          </head>
+          <body>
+          <main>
+            <header><h1>Dashboard sport</h1><span class="muted" id="upd"></span></header>
+            <div id="alerts" style="display:grid;gap:8px"></div>
+            <section class="card" id="pool"></section>
+            <section><h2>Racchette</h2><div class="grid" id="rackets"></div></section>
+            <section class="card"><h2>Ore di gioco per mese</h2><div id="tbars"></div></section>
+            <section class="card"><h2>Ultime attività</h2><ul id="recent"></ul></section>
+          </main>
+          <script>
+          const EMBEDDED = null;
+          const $ = s => document.querySelector(s);
+          const nf = (n, d = 0) => n == null ? "–" : Number(n).toLocaleString("it-IT", {minimumFractionDigits: d, maximumFractionDigits: d});
+          const eur = n => n == null ? "–" : nf(n, 2) + " €";
+          const fd = iso => new Date(iso + "T00:00:00").toLocaleDateString("it-IT", {day: "numeric", month: "short", year: "numeric"});
+          const dur = m => { const h = Math.floor(m / 60), r = m % 60; return h ? h + " h" + (r ? " " + r + " min" : "") : r + " min"; };
+
+          function byMonth(items, val, base) {
+            const out = [];
+            for (let i = 11; i >= 0; i--) {
+              const d = new Date(base.getFullYear(), base.getMonth() - i, 1);
+              out.push({key: d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0"),
+                        label: d.toLocaleDateString("it-IT", {month: "short"}), v: 0});
+            }
+            items.forEach(x => { const o = out.find(o => o.key === x.date.slice(0, 7)); if (o) o.v += val(x); });
+            return out;
+          }
+          function bars(items, color, dec) {
+            const max = Math.max(...items.map(i => i.v), 1);
+            return '<div class="bars">' + items.map(i =>
+              `<div class="b"><em>${i.v ? nf(i.v, dec) : ""}</em><div class="col"><span style="height:${i.v / max * 100}%;background:${color}"></span></div>${i.label}</div>`
+            ).join("") + "</div>";
+          }
+
+          function render(d) {
+            const base = new Date(d.today + "T00:00:00"), p = d.pool;
+            $("#upd").textContent = EMBEDDED ? "Dati di esempio" :
+              "Dati aggiornati al " + new Date(d.generated_at).toLocaleString("it-IT", {dateStyle: "medium", timeStyle: "short"});
+
+            const al = [];
+            d.tennis.rackets.forEach(r => { if (r.status !== "ok") al.push([r.status === "due" ? "bad" : "warn",
+              `${r.name}: ${nf(r.hours_since_strings, 1)} ore dall’ultimo cambio corde (limite ${r.limit}). ` +
+              (r.status === "due" ? "È ora di cambiarle." : "Si avvicina il momento di cambiarle.")]); });
+            if (p.days_left >= 0 && p.days_left <= 30) al.push(["warn", `L’abbonamento della piscina scade tra ${p.days_left} giorni (${fd(p.end)}).`]);
+            $("#alerts").innerHTML = al.map(a => `<div class="banner ${a[0]}">${a[1]}</div>`).join("");
+
+            const pct = Math.min(100, Math.max(0, (p.days_total - p.days_left) / p.days_total * 100));
+            const chips = p.targets.map(t => `<span class="chip">${t.missing ? `${nf(t.target)} € tra ${t.missing} ingressi` : `✓ sotto ${nf(t.target)} €`}</span>`).join("");
+            const single = p.single_entry_price ? `<p>Con l’ingresso singolo a ${eur(p.single_entry_price)}: ` +
+              (p.saving >= 0 ? `hai già risparmiato <b>${eur(p.saving)}</b>.` : `mancano <b>${Math.max(p.break_even_entries - p.entries, 0)}</b> ingressi per ripagare l’abbonamento.`) + "</p>" : "";
+            $("#pool").innerHTML = `<h2>Piscina · abbonamento di ${p.months} mesi da ${eur(p.price)}</h2>
+              <div class="big" style="color:var(--pool)">${eur(p.cost_per_entry)} <small>per ingresso</small></div>
+              <p class="muted">${p.entries} ingressi dal ${fd(p.start)} · media ${p.avg_minutes} minuti · ${nf(p.per_week, 1)} a settimana</p>
+              <div class="prog"><span style="width:${pct}%;background:var(--pool)"></span></div>
+              <p class="muted">${p.days_left >= 0 ? `Mancano ${p.days_left} giorni alla scadenza (${fd(p.end)})` : `Abbonamento scaduto il ${fd(p.end)}`}</p>
+              <p>Con questo ritmo arriverai a circa <b>${nf(p.projected_entries)}</b> ingressi: <b>${eur(p.projected_cost)}</b> ciascuno a fine abbonamento.</p>
+              <div class="chips">${chips}</div>${single}
+              <h2 style="margin-top:14px">Ingressi per mese</h2>${bars(byMonth(p.sessions, () => 1, base), "var(--pool)", 0)}`;
+
+            const col = {ok: "var(--ten)", warn: "var(--warn)", due: "var(--bad)"};
+            $("#rackets").innerHTML = d.tennis.rackets.length ? d.tennis.rackets.map(r => {
+              const w = Math.min(100, r.hours_since_strings / r.limit * 100);
+              const st = r.status === "due" ? "Corde da cambiare" : `Mancano circa ${nf(r.limit - r.hours_since_strings, 1)} ore`;
+              return `<article class="card"><h3>${r.name}</h3>
+                <div class="big" style="color:${col[r.status]}">${nf(r.hours_since_strings, 1)} <small>/ ${r.limit} ore</small></div>
+                <div class="prog"><span style="width:${w}%;background:${col[r.status]}"></span></div>
+                <p><b style="color:${col[r.status]}">${st}</b></p>
+                <p class="muted">${r.last_strings ? "Ultimo cambio corde: " + fd(r.last_strings) : "Nessun cambio corde registrato"} · totale ${nf(r.hours_total, 1)} ore in ${r.sessions} sessioni</p></article>`;
+            }).join("") : '<div class="card muted">Nessuna sessione trovata nel calendario.</div>';
+
+            $("#tbars").innerHTML = bars(byMonth(d.tennis.sessions, s => s.minutes / 60, base), "var(--ten)", 1);
+
+            const items = [
+              ...p.sessions.map(s => ({date: s.date, time: s.time, t: `Piscina ${s.minutes} minuti`, c: "var(--pool)"})),
+              ...d.tennis.sessions.map(s => ({date: s.date, time: s.time, t: `${s.activity} ${dur(s.minutes)} – ${s.racket}`, c: "var(--ten)"})),
+              ...d.tennis.changes.map(s => ({date: s.date, time: s.time, t: `Corde cambiate – ${s.racket}`, c: "var(--warn)"}))
+            ].sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time)).slice(0, 10);
+            $("#recent").innerHTML = items.map(i => `<li><span><i style="background:${i.c}"></i>${i.t}</span><span class="muted">${fd(i.date)}</span></li>`).join("");
+          }
+
+          (async () => {
+            try { render(EMBEDDED || await (await fetch("data.json?" + Date.now())).json()); }
+            catch (e) { document.querySelector("main").innerHTML = '<div class="card"><h3>Dati non disponibili</h3><p class="muted">Non riesco a leggere data.json. Controlla che l’aggiornamento automatico sia andato a buon fine.</p></div>'; }
+          })();
+          </script>
+          </body>
+          </html>
+          __EOF__
+          if [ ! -f "config.json" ]; then
+            mkdir -p "$(dirname "config.json")"
+            cat > "config.json" <<'__EOF__'
+          {
+            "pool": {
+              "price": 990,
+              "months": 16,
+              "start_date": null,
+              "single_entry_price": null,
+              "inactivity_days": 10,
+              "expiry_alert_days": [30, 7, 1],
+              "cost_targets": [10, 8, 6, 5]
+            },
+            "tennis": {
+              "activities": ["Tennis"],
+              "string_alert_hours": 15,
+              "string_warn_hours": 12
+            }
+          }
+          __EOF__
+          fi
+      - name: Aggiorna dati e invia alert
+        run: python3 update.py
+        env:
+          ICAL_URL: ${{ secrets.ICAL_URL }}
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          NTFY_SERVER: ${{ secrets.NTFY_SERVER }}
+          NTFY_TOKEN: ${{ secrets.NTFY_TOKEN }}
+          SMTP_HOST: ${{ secrets.SMTP_HOST }}
+          SMTP_PORT: ${{ secrets.SMTP_PORT }}
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_PASS: ${{ secrets.SMTP_PASS }}
+          MAIL_TO: ${{ secrets.MAIL_TO }}
+          MAIL_FROM: ${{ secrets.MAIL_FROM }}
+      - name: Salva le modifiche
+        run: |
+          git config user.name "dashboard-bot"
+          git config user.email "dashboard-bot@users.noreply.github.com"
+          git add docs state.json config.json
+          if git diff --cached --quiet; then echo "Nessuna modifica"; else git commit -m "Aggiornamento dati" && git push; fi
