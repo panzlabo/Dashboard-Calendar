@@ -21,7 +21,7 @@ jobs:
           cat > "update.py" <<'__EOF__'
           #!/usr/bin/env python3
           """Legge il calendario (link iCal segreto), calcola le statistiche e invia gli alert."""
-          import calendar, json, math, os, re, smtplib, ssl, urllib.request
+          import json, math, os, re, smtplib, ssl, urllib.request
           from datetime import date, datetime, timezone
           from email.message import EmailMessage
 
@@ -33,10 +33,22 @@ jobs:
 
 
           DEFAULTS = {
-              "pool": {"price": 990, "months": 16, "start_date": None, "single_entry_price": None,
-                       "inactivity_days": 10, "expiry_alert_days": [30, 7, 1], "cost_targets": [10, 8, 6, 5]},
-              "tennis": {"activities": ["Tennis"], "string_alert_hours": 15, "string_warn_hours": 12},
+              "pool": {"periods": [
+                          {"name": "Parziale", "start": "2026-09-07", "end": "2026-12-07", "price": 325},
+                          {"name": "Abbonamento 16 mesi", "start": "2026-12-08", "end": "2028-04-08", "price": 990}],
+                       "single_entry_price": None, "inactivity_days": 10,
+                       "expiry_alert_days": [30, 7, 1], "cost_targets": [10, 8, 6, 5],
+                       "review_keywords": [r"nuot", r"piscin", r"acqua\s*-?\s*gym", r"vasch", r"\bswim", r"\bpool\b",
+                                           r"palestra", r"vogator", r"tennis", r"padel", r"allenament", r"\bcorsa\b",
+                                           r"running", r"yoga", r"pilates"]},
+              "tennis": {"activities": ["Tennis"], "string_alert_hours": 15, "string_warn_hours": 12, "color": "#0B8043"},
           }
+          WORKOUTS = [
+              {"name": "Acquagym", "match": "acquagym", "pool_entry": True, "special": True, "default_minutes": 45, "color": "#E8A317"},
+              {"name": "Piscina", "match": r"^piscina\b", "pool_entry": True, "default_minutes": 30, "color": "#039BE5"},
+              {"name": "Palestra", "match": r"^palestra\b", "pool_entry": False, "default_minutes": 60, "color": "#7E57C2"},
+              {"name": "Vogatore", "match": r"^vogatore\b", "pool_entry": False, "default_minutes": 30, "color": "#00897B"},
+          ]
 
 
           def load_json(name, default):
@@ -47,15 +59,12 @@ jobs:
               return default
 
 
-          def add_months(d, n):
-              y, m = divmod(d.month - 1 + n, 12)
-              y += d.year
-              m += 1
-              return date(y, m, min(d.day, calendar.monthrange(y, m)[1]))
-
-
           def fmt(x, dec=1):
               return f"{x:.{dec}f}".replace(".", ",")
+
+
+          def week_idx(d):
+              return (d.toordinal() - d.weekday()) // 7
 
 
           # ---------- lettura del calendario ----------
@@ -92,6 +101,8 @@ jobs:
                       name = k.split(";")[0].upper()
                       if name in ("SUMMARY", "DESCRIPTION", "DTSTART", "STATUS"):
                           cur.setdefault(name, unesc(v))
+                          if name == "DTSTART":
+                              cur.setdefault("_allday", "VALUE=DATE" in k.upper())
               return events
 
 
@@ -100,16 +111,13 @@ jobs:
               d = datetime.strptime(ds[:8], "%Y%m%d").date()
               m = re.search(r"Orario:\s*(\d{1,2}):(\d{2})", ev.get("DESCRIPTION", ""))
               if m:
-                  hh, mm = int(m.group(1)), int(m.group(2))
-              elif "T" in ds:
-                  hh, mm = int(ds[9:11]), int(ds[11:13])
-              else:
-                  hh = mm = 0
-              return d, "%02d:%02d" % (hh, mm)
+                  return d, "%02d:%02d" % (int(m.group(1)), int(m.group(2)))
+              if "T" in ds:
+                  return d, ds[9:11] + ":" + ds[11:13]
+              return d, ""  # evento tutto il giorno senza orario
 
 
           DUR = r"(?:\d+\s+(?:ora|ore)(?:\s+e\s+\d+\s+minuti)?|\d+\s+minuti)"
-          POOL_RE = re.compile(r"^\s*Piscina\s+(\d+)\s+minuti\s*$", re.I)
           GAME_RE = re.compile(r"^\s*(?P<act>.+?)\s+(?P<dur>" + DUR + r")\s+[–-]\s+(?P<racket>.+?)\s*$", re.I)
           STR_RE = re.compile(r"^\s*Corde cambiate\s+[–-]\s+(?P<racket>.+?)\s*$", re.I)
 
@@ -121,11 +129,13 @@ jobs:
 
 
           # ---------- notifiche ----------
-          def send_ntfy(title, msg, prio, tags):
+          def send_ntfy(title, msg, prio, tags, link=None):
               topic = env("NTFY_TOPIC")
               if not topic:
                   return False
               body = {"topic": topic, "title": title, "message": msg, "priority": prio, "tags": tags}
+              if link:
+                  body["actions"] = [{"action": "view", "label": "Apri config.json", "url": link}]
               if env("MAIL_TO") and not env("SMTP_HOST"):
                   body["email"] = env("MAIL_TO")  # inoltro email tramite ntfy
               headers = {"Content-Type": "application/json"}
@@ -160,9 +170,10 @@ jobs:
               return True
 
 
-          def notify(title, msg, prio=3, tags=None):
+          def notify(title, msg, prio=3, tags=None, link=None):
               ok = False
-              for fn, args in ((send_ntfy, (title, msg, prio, tags or [])), (send_mail, (title, msg))):
+              mail_text = msg + ("\n\n" + link if link else "")
+              for fn, args in ((send_ntfy, (title, msg, prio, tags or [], link)), (send_mail, (title, mail_text))):
                   try:
                       ok = fn(*args) or ok
                   except Exception as e:
@@ -170,14 +181,99 @@ jobs:
               return ok
 
 
-          # ---------- calcolo ----------
+          # ---------- statistiche di un periodo di abbonamento ----------
+          def period_stats(p, entries, today, recent_pace, pc):
+              start, end = date.fromisoformat(p["start"]), date.fromisoformat(p["end"])
+              price = p["price"]
+              es = [e for e in entries if p["start"] <= e["date"] <= p["end"]]
+              n, mins = len(es), sum(e["minutes"] for e in es)
+              status = "future" if today < start else "closed" if today > end else "current"
+              total_days = (end - start).days + 1
+              elapsed = 0 if status == "future" else min((today - start).days + 1, total_days)
+              remaining = total_days if status == "future" else max((end - today).days, 0) if status == "current" else 0
+              per_week = n / max(elapsed / 7, 1) if elapsed else 0
+              pace = recent_pace if (status != "closed" and elapsed < 28) else per_week
+              avg = mins / n if n else 0
+              proj_n = n + pace / 7 * remaining
+              proj_min = mins + pace / 7 * remaining * (avg or 30)
+
+              months = []
+              if status != "future":
+                  last = min(end, today)
+                  y, m = start.year, start.month
+                  while (y, m) <= (last.year, last.month):
+                      key = f"{y}-{m:02d}"
+                      ms = [e for e in es if e["date"].startswith(key)]
+                      months.append({"key": key, "entries": len(ms), "minutes": sum(e["minutes"] for e in ms),
+                                     "special": sum(1 for e in ms if e["special"])})
+                      y, m = (y, m + 1) if m < 12 else (y + 1, 1)
+
+              wd = [0] * 7
+              dp = {"mattina": 0, "pomeriggio": 0, "sera": 0}
+              for e in es:
+                  wd[date.fromisoformat(e["date"]).weekday()] += 1
+                  if e["time"]:
+                      h = int(e["time"][:2])
+                      dp["mattina" if h < 12 else "pomeriggio" if h < 18 else "sera"] += 1
+
+              weeks = {week_idx(date.fromisoformat(e["date"])) for e in es}
+              best = run = 0
+              for w in sorted(weeks):
+                  run = run + 1 if (w - 1) in weeks else 1
+                  best = max(best, run)
+              cur = None
+              if status == "current":
+                  w = week_idx(today)
+                  w = w if w in weeks else w - 1
+                  cur = 0
+                  while w in weeks:
+                      cur += 1
+                      w -= 1
+
+              targets = []
+              for t in pc["cost_targets"]:
+                  miss = max(math.ceil(price / t) - n, 0)
+                  targets.append({"target": t, "missing": miss,
+                                  "per_week": round(miss / (remaining / 7), 1) if miss and remaining > 0 else None})
+              sp = pc["single_entry_price"]
+              last_e = es[-1]["date"] if es else None
+              best_month = max(months, key=lambda x: x["entries"])["key"] if months and n else None
+              return {
+                  "name": p["name"], "start": p["start"], "end": p["end"], "price": price, "status": status,
+                  "total_days": total_days, "elapsed": elapsed, "days_left": (end - today).days,
+                  "days_to_start": (start - today).days if status == "future" else None,
+                  "entries": n, "special": sum(1 for e in es if e["special"]), "minutes": mins,
+                  "avg_minutes": round(avg), "longest": max((e["minutes"] for e in es), default=0),
+                  "cost_per_entry": round(price / n, 2) if n else None,
+                  "cost_per_hour": round(price / (mins / 60), 2) if mins else None,
+                  "per_week": round(per_week, 2), "pace": round(pace, 2),
+                  "projected_entries": round(proj_n) if proj_n else None,
+                  "projected_minutes": round(proj_min),
+                  "projected_cost": round(price / proj_n, 2) if proj_n else None,
+                  "projected_cost_hour": round(price / (proj_min / 60), 2) if proj_min else None,
+                  "targets": targets, "single_entry_price": sp,
+                  "break_even_entries": math.ceil(price / sp) if sp else None,
+                  "saving": round(n * sp - price, 2) if sp else None,
+                  "months": months, "weekday": wd, "daypart": dp, "best_month": best_month,
+                  "streak_cur": cur, "streak_best": best, "last_entry": last_e,
+                  "days_since": (today - date.fromisoformat(last_e)).days if (last_e and status == "current") else None,
+                  "curve": [{"date": e["date"], "cost": round(price / i, 2)} for i, e in enumerate(es, 1)]}
+
+
           def main():
-              cfg = {k: {**v, **load_json("config.json", {}).get(k, {})} for k, v in DEFAULTS.items()}
+              raw = load_json("config.json", {})
+              cfg = {k: {**v, **raw.get(k, {})} for k, v in DEFAULTS.items()}
+              rules = raw.get("workouts") or WORKOUTS
+              dec = {str(k).strip().lower(): str(v).strip() for k, v in (raw.get("decisions") or {}).items()}
               pc, tc = cfg["pool"], cfg["tennis"]
               today = date.fromisoformat(env("TODAY")) if env("TODAY") else date.today()
               acts = {a.lower() for a in tc["activities"]}
+              first_start = min(p["start"] for p in pc["periods"])
+              kw = re.compile("|".join(pc["review_keywords"]), re.I)
+              repo = env("GITHUB_REPOSITORY")
+              config_url = f"https://github.com/{repo}/edit/main/config.json" if repo else None
 
-              pool, games, changes = [], [], []
+              ws, games, changes, pending = [], [], [], []
               for ev in parse_ics(fetch_ics()):
                   if ev.get("STATUS", "").upper() == "CANCELLED":
                       continue
@@ -187,64 +283,86 @@ jobs:
                   except Exception:
                       continue
                   base = {"date": d.isoformat(), "time": t}
-                  m = POOL_RE.match(title)
-                  if m:
-                      pool.append({**base, "minutes": int(m.group(1))})
-                      continue
                   m = STR_RE.match(title)
                   if m:
                       changes.append({**base, "racket": m.group("racket")})
+                      continue
+                  rule, choice = None, dec.get(title.lower())
+                  if choice:  # decisione presa da te in config.json
+                      if choice.lower() in ("ignora", "ignore", "no"):
+                          continue
+                      rule = next((r for r in rules if r["name"].lower() == choice.lower()), None)
+                  if rule is None:
+                      rule = next((r for r in rules if re.search(r["match"], title, re.I)), None)
+                  if rule:
+                      dm = re.search(DUR, title, re.I)
+                      ws.append({**base, "minutes": minutes_of(dm.group(0)) if dm else int(rule.get("default_minutes", 30)),
+                                 "cat": rule["name"], "pool": bool(rule.get("pool_entry")),
+                                 "special": bool(rule.get("special"))})
                       continue
                   m = GAME_RE.match(title)
                   if m and m.group("act").lower() in acts:
                       games.append({**base, "minutes": minutes_of(m.group("dur")),
                                     "racket": m.group("racket"), "activity": m.group("act")})
-              for lst in (pool, games, changes):
-                  lst.sort(key=lambda x: (x["date"], x["time"]))
+                      continue
+                  # evento "Tutto il giorno" non riconosciuto ma che sembra sport: da confermare
+                  item = {"date": base["date"], "title": title}
+                  if ev.get("_allday") and first_start <= base["date"] <= today.isoformat() and kw.search(title) \
+                          and item not in pending:
+                      pending.append(item)
+              for lst in (ws, games, changes, pending):
+                  lst.sort(key=lambda x: (x["date"], x.get("time", "")))
 
               # racchette
               limit, warn = tc["string_alert_hours"], tc["string_warn_hours"]
+              ts = lambda x: x["date"] + " " + (x["time"] or "00:00")
               rackets = []
               for n in sorted({g["racket"] for g in games} | {c["racket"] for c in changes}):
                   gs = [g for g in games if g["racket"] == n]
                   ch = [c for c in changes if c["racket"] == n]
-                  last = max((c["date"] + " " + c["time"] for c in ch), default=None)
-                  since = sum(g["minutes"] for g in gs if last is None or g["date"] + " " + g["time"] > last) / 60
+                  last = max((ts(c) for c in ch), default=None)
+                  since = sum(g["minutes"] for g in gs if last is None or ts(g) > last) / 60
                   rackets.append({
                       "name": n, "sessions": len(gs), "hours_total": round(sum(g["minutes"] for g in gs) / 60, 2),
                       "hours_since_strings": round(since, 2), "last_strings": last[:10] if last else None,
                       "cycle": last or "inizio", "limit": limit, "warn": warn,
                       "status": "due" if since >= limit else "warn" if since >= warn else "ok"})
 
-              # piscina
-              price, months = pc["price"], pc["months"]
-              if pc["start_date"]:
-                  start = date.fromisoformat(pc["start_date"])
-              else:
-                  start = date.fromisoformat(pool[0]["date"]) if pool else today
-              pin = [p for p in pool if p["date"] >= start.isoformat()]
-              n = len(pin)
-              end = add_months(start, months)
-              total_days, left = (end - start).days, (end - today).days
-              elapsed = max((today - start).days, 0)
-              per_week = n / max(elapsed, 7) * 7
-              proj = n + per_week / 7 * max(left, 0)
-              sp = pc["single_entry_price"]
-              poold = {
-                  "price": price, "months": months, "start": start.isoformat(), "end": end.isoformat(),
-                  "days_left": left, "days_total": total_days, "entries": n,
-                  "avg_minutes": round(sum(p["minutes"] for p in pin) / n) if n else 0,
-                  "cost_per_entry": round(price / n, 2) if n else None,
-                  "per_week": round(per_week, 2), "projected_entries": round(proj) if proj else None,
-                  "projected_cost": round(price / proj, 2) if proj else None,
-                  "targets": [{"target": t, "missing": max(math.ceil(price / t) - n, 0)} for t in pc["cost_targets"]],
-                  "single_entry_price": sp,
-                  "break_even_entries": math.ceil(price / sp) if sp else None,
-                  "saving": round(n * sp - price, 2) if sp else None,
-                  "sessions": pin}
+              # piscina (nuoto + acquagym) per periodo di abbonamento
+              entries = [w for w in ws if w["pool"]]
+              recent_pace = sum(1 for e in entries if (today - date.fromisoformat(e["date"])).days < 56) / 8
+              periods = sorted(pc["periods"], key=lambda p: p["start"])
+              pstats = [period_stats(p, entries, today, recent_pace, pc) for p in periods]
+              main_idx = next((i for i, p in enumerate(pstats) if p["status"] == "current"), None)
+              if main_idx is None:
+                  closed = [i for i, p in enumerate(pstats) if p["status"] == "closed"]
+                  main_idx = closed[-1] if closed else 0
+              started = [p for p in pstats if p["status"] != "future"]
+              spent = sum(p["price"] for p in started)
+              tot_n = sum(p["entries"] for p in started)
+              tot_min = sum(p["minutes"] for p in started)
+              totals = {"spent": spent, "paid": sum(p["price"] for p in pstats), "entries": tot_n, "minutes": tot_min,
+                        "cost_per_entry": round(spent / tot_n, 2) if tot_n else None,
+                        "cost_per_hour": round(spent / (tot_min / 60), 2) if tot_min else None}
+
+              cats = [{"name": r["name"], "color": r.get("color", "#039BE5"), "special": bool(r.get("special"))} for r in rules]
+              for a in sorted({g["activity"] for g in games}):
+                  cats.append({"name": a, "color": tc["color"], "special": False})
+              others = []
+              for r in rules:
+                  if not r.get("pool_entry"):
+                      s = [w for w in ws if w["cat"] == r["name"]]
+                      if s:
+                          others.append({"name": r["name"], "sessions": len(s), "minutes": sum(x["minutes"] for x in s),
+                                         "avg_minutes": round(sum(x["minutes"] for x in s) / len(s)), "last": s[-1]["date"]})
+              sessions = [dict(w) for w in ws] + [
+                  {"date": g["date"], "time": g["time"], "minutes": g["minutes"], "cat": g["activity"],
+                   "pool": False, "special": False, "racket": g["racket"]} for g in games]
 
               data = {"generated_at": datetime.now(timezone.utc).isoformat(timespec="minutes"),
-                      "today": today.isoformat(), "pool": poold,
+                      "today": today.isoformat(), "cats": cats, "config_url": config_url, "pending": pending,
+                      "pool": {"periods": pstats, "main": main_idx, "totals": totals, "recent_pace": round(recent_pace, 2)},
+                      "others": others, "sessions": sessions,
                       "tennis": {"rackets": rackets, "sessions": games, "changes": changes}}
 
               os.makedirs(os.path.join(ROOT, "docs"), exist_ok=True)
@@ -257,36 +375,49 @@ jobs:
               else:
                   print("Nessuna novità nei dati")
 
-              # alert
+              # alert: (chiavi anti-duplicato, titolo, messaggio, priorità, tag, link)
               alerts = []
               for r in rackets:
                   if r["status"] != "ok":
                       due = r["status"] == "due"
-                      alerts.append((f"corde:{r['name']}:{r['cycle']}:{r['status']}",
+                      alerts.append(([f"corde:{r['name']}:{r['cycle']}:{r['status']}"],
                                      "Racchetta: è ora di cambiare le corde" if due else "Racchetta: corde quasi da cambiare",
                                      f"{r['name']}: {fmt(r['hours_since_strings'])} ore dall’ultimo cambio corde (limite {limit}).",
-                                     4 if due else 3, ["tennis"]))
+                                     4 if due else 3, ["tennis"], None))
+              mp = pstats[main_idx]
+              cost_txt = fmt(mp["cost_per_entry"], 2) + " €" if mp["cost_per_entry"] else "–"
+              lastp = max(pstats, key=lambda p: p["end"])
+              left = lastp["days_left"]
               lv = [t for t in sorted(pc["expiry_alert_days"]) if 0 <= left <= t]
               if lv:
-                  alerts.append((f"scadenza:{end}:{lv[0]}", "Piscina: abbonamento in scadenza",
-                                 f"L’abbonamento scade tra {left} giorni ({end.strftime('%d/%m/%Y')}). "
-                                 f"Costo attuale per ingresso: {fmt(price / n, 2) if n else '–'} €.", 3, ["swimmer"]))
-              if pc["inactivity_days"] and pin and left >= 0:
-                  last = date.fromisoformat(pin[-1]["date"])
+                  alerts.append(([f"scadenza:{lastp['end']}:{lv[0]}"], "Piscina: abbonamento in scadenza",
+                                 f"L’abbonamento scade tra {left} giorni ({date.fromisoformat(lastp['end']).strftime('%d/%m/%Y')}). "
+                                 f"Costo attuale per ingresso: {cost_txt}.", 3, ["swimmer"], None))
+              if pc["inactivity_days"] and entries and left >= 0:
+                  last = date.fromisoformat(entries[-1]["date"])
                   gap = (today - last).days
                   if gap >= pc["inactivity_days"]:
-                      alerts.append((f"inattivita:{last}", "Piscina: è un po’ che non vai",
+                      alerts.append(([f"inattivita:{last}"], "Piscina: è un po’ che non vai",
                                      f"Sono {gap} giorni dall’ultimo ingresso ({last.strftime('%d/%m')}). "
-                                     f"Ogni ingresso in più abbassa il costo, ora a {fmt(price / n, 2)} €.", 2, ["swimmer"]))
+                                     f"Costo attuale per ingresso: {cost_txt}.", 2, ["swimmer"], None))
 
               state = load_json("state.json", {"sent": []})
+              new = [p for p in pending if f"review:{p['date']}:{p['title']}" not in state["sent"]]
+              if new:
+                  shown = "; ".join("“%s” (%s)" % (p["title"], date.fromisoformat(p["date"]).strftime("%d/%m")) for p in new[:5])
+                  more = f" e altri {len(new) - 5}" if len(new) > 5 else ""
+                  how = ' in "decisions" scrivi ad esempio "%s": "Piscina" (oppure "ignora").' % new[0]["title"]
+                  alerts.append(([f"review:{p['date']}:{p['title']}" for p in new], "Calendario: includo questi eventi?",
+                                 "Eventi per tutto il giorno che non conteggio: " + shown + more +
+                                 ". Per includerli apri config.json e" + how, 3, ["question"], config_url))
+
               changed = not os.path.exists(os.path.join(ROOT, "state.json"))
-              for key, title, msg, prio, tags in alerts:
-                  if key in state["sent"]:
+              for keys, title, msg, prio, tags, link in alerts:
+                  if all(k in state["sent"] for k in keys):
                       continue
                   print("ALERT:", title, "|", msg)
-                  if notify(title, msg, prio, tags):
-                      state["sent"].append(key)
+                  if notify(title, msg, prio, tags, link):
+                      state["sent"].extend(k for k in keys if k not in state["sent"])
                       changed = True
               if changed:
                   state["sent"] = state["sent"][-500:]
@@ -306,34 +437,51 @@ jobs:
           <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
           <title>Dashboard sport</title>
           <style>
-          :root{--bg:#f4f5f7;--card:#fff;--fg:#1b1f24;--muted:#5b6470;--line:#e1e4e8;--pool:#039BE5;--ten:#0B8043;--warn:#B06000;--bad:#C5221F;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-          @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#14171a;--card:#1f2428;--fg:#e8eaed;--muted:#9aa3ad;--line:#333a41;--pool:#4FC3F7;--ten:#5BB974;--warn:#F2A33A;--bad:#F28B82;color-scheme:dark}}
-          :root[data-theme="dark"]{--bg:#14171a;--card:#1f2428;--fg:#e8eaed;--muted:#9aa3ad;--line:#333a41;--pool:#4FC3F7;--ten:#5BB974;--warn:#F2A33A;--bad:#F28B82;color-scheme:dark}
+          :root{--bg:#f4f5f7;--card:#fff;--fg:#1b1f24;--muted:#5b6470;--line:#e1e4e8;--pool:#039BE5;--onpool:#fff;--ten:#0B8043;--warn:#B06000;--bad:#C5221F;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+          @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#14171a;--card:#1f2428;--fg:#e8eaed;--muted:#9aa3ad;--line:#333a41;--pool:#4FC3F7;--onpool:#0b1d26;--ten:#5BB974;--warn:#F2A33A;--bad:#F28B82;color-scheme:dark}}
+          :root[data-theme="dark"]{--bg:#14171a;--card:#1f2428;--fg:#e8eaed;--muted:#9aa3ad;--line:#333a41;--pool:#4FC3F7;--onpool:#0b1d26;--ten:#5BB974;--warn:#F2A33A;--bad:#F28B82;color-scheme:dark}
           html{scroll-padding-top:env(safe-area-inset-top,0px)}
           body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
           main{max-width:980px;margin:0 auto;padding:18px 14px 40px;display:grid;gap:14px}
           header{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:6px}
           h1{font-size:22px;margin:0}
-          h2{font-size:13px;margin:0 0 10px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
-          h3{margin:0 0 4px;font-size:17px}
+          h2{font-size:13px;margin:14px 0 8px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+          section>h2:first-child,.card>h2:first-child{margin-top:0}
+          h3{margin:6px 0 4px;font-size:17px}
           p{margin:6px 0}
+          a{color:var(--pool)}
+          code{font-size:13px;background:var(--bg);padding:1px 5px;border-radius:5px;word-break:break-word}
           .muted{color:var(--muted);font-size:14px}
           .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px}
-          .grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(270px,1fr))}
+          .grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(250px,1fr))}
           .big{font-size:34px;font-weight:700;line-height:1.1}
           .big small{font-size:15px;font-weight:500;color:var(--muted)}
           .prog{height:10px;border-radius:6px;background:var(--line);overflow:hidden;margin:10px 0}
           .prog span{display:block;height:100%;border-radius:6px}
           .chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
           .chip{font-size:13px;padding:4px 10px;border-radius:14px;border:1px solid var(--line)}
+          .chip i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px}
           .banner{padding:12px 14px;border-radius:12px;border:1px solid;font-size:15px;background:var(--card)}
           .banner.bad{color:var(--bad);border-color:var(--bad)}
           .banner.warn{color:var(--warn);border-color:var(--warn)}
-          .bars{display:flex;gap:4px;margin-top:10px}
+          .tabs{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
+          .tab{font:inherit;font-size:14px;padding:6px 12px;border-radius:16px;border:1px solid var(--line);background:none;color:var(--fg);cursor:pointer}
+          .tab.on{background:var(--pool);color:var(--onpool);border-color:var(--pool)}
+          .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:12px 0}
+          .tile{border:1px solid var(--line);border-radius:12px;padding:10px}
+          .tile b{display:block;font-size:18px}
+          .tile span{font-size:12px;color:var(--muted)}
+          .bars{display:flex;gap:4px;margin-top:6px}
           .b{flex:1;text-align:center;font-size:11px;color:var(--muted);min-width:0}
           .b em{display:block;font-style:normal;height:14px}
-          .col{height:70px;display:flex;align-items:flex-end}
+          .col{height:80px;display:flex;align-items:flex-end}
           .col span{display:block;width:100%;border-radius:4px 4px 0 0;min-height:2px}
+          .col.st{flex-direction:column-reverse;align-items:stretch;justify-content:flex-start}
+          .col.st span{border-radius:0}
+          table{width:100%;border-collapse:collapse;font-size:14px}
+          th,td{text-align:right;padding:6px 4px;border-top:1px solid var(--line);white-space:nowrap}
+          th:first-child,td:first-child{text-align:left;text-transform:capitalize}
+          th{color:var(--muted);font-weight:500;font-size:12px;border-top:0}
           ul{list-style:none;margin:0;padding:0}
           li{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid var(--line);font-size:15px}
           li:first-child{border-top:0}
@@ -344,108 +492,237 @@ jobs:
           <main>
             <header><h1>Dashboard sport</h1><span class="muted" id="upd"></span></header>
             <div id="alerts" style="display:grid;gap:8px"></div>
+            <section class="card" id="pending" hidden></section>
             <section class="card" id="pool"></section>
+            <section class="card" id="time"></section>
+            <section id="oth" hidden><h2>Altre attività</h2><div class="grid" id="others"></div></section>
             <section><h2>Racchette</h2><div class="grid" id="rackets"></div></section>
-            <section class="card"><h2>Ore di gioco per mese</h2><div id="tbars"></div></section>
             <section class="card"><h2>Ultime attività</h2><ul id="recent"></ul></section>
           </main>
           <script>
           const EMBEDDED = null;
+          let D, SEL = null;
           const $ = s => document.querySelector(s);
           const nf = (n, d = 0) => n == null ? "–" : Number(n).toLocaleString("it-IT", {minimumFractionDigits: d, maximumFractionDigits: d});
           const eur = n => n == null ? "–" : nf(n, 2) + " €";
           const fd = iso => new Date(iso + "T00:00:00").toLocaleDateString("it-IT", {day: "numeric", month: "short", year: "numeric"});
-          const dur = m => { const h = Math.floor(m / 60), r = m % 60; return h ? h + " h" + (r ? " " + r + " min" : "") : r + " min"; };
+          const hm = m => { m = Math.round(m); const h = Math.floor(m / 60), r = m % 60; return h ? h + " h " + String(r).padStart(2, "0") + " min" : r + " min"; };
+          const ml = k => new Date(k + "-01T00:00:00").toLocaleDateString("it-IT", {month: "long", year: "numeric"});
+          const ms = k => new Date(k + "-01T00:00:00").toLocaleDateString("it-IT", {month: "short"});
+          const esc = s => String(s).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
+          const WD = ["lunedì", "martedì", "mercoledì", "giovedì", "venerdì", "sabato", "domenica"];
+          const WS = ["Lun", "Mar", "Mer", "Gio", "Ven", "Sab", "Dom"];
 
-          function byMonth(items, val, base) {
-            const out = [];
-            for (let i = 11; i >= 0; i--) {
-              const d = new Date(base.getFullYear(), base.getMonth() - i, 1);
-              out.push({key: d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0"),
-                        label: d.toLocaleDateString("it-IT", {month: "short"}), v: 0});
-            }
-            items.forEach(x => { const o = out.find(o => o.key === x.date.slice(0, 7)); if (o) o.v += val(x); });
-            return out;
-          }
           function bars(items, color, dec) {
             const max = Math.max(...items.map(i => i.v), 1);
             return '<div class="bars">' + items.map(i =>
-              `<div class="b"><em>${i.v ? nf(i.v, dec) : ""}</em><div class="col"><span style="height:${i.v / max * 100}%;background:${color}"></span></div>${i.label}</div>`
-            ).join("") + "</div>";
+              `<div class="b"><em>${i.v ? nf(i.v, dec) : ""}</em><div class="col"><span style="height:${i.v / max * 100}%;background:${color}"></span></div>${i.label}</div>`).join("") + "</div>";
+          }
+          function trend(curve) {
+            const c = curve.slice(curve.length > 10 ? 4 : 0), v = c.map(x => x.cost);
+            const W = 300, H = 70, mx = Math.max(...v), mn = Math.min(...v);
+            const pts = v.map((x, i) => (i / (v.length - 1) * W).toFixed(1) + "," + (H - 4 - (x - mn) / (mx - mn || 1) * (H - 8)).toFixed(1)).join(" ");
+            return `<svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}" preserveAspectRatio="none" role="img" aria-label="Andamento del costo per ingresso"><polyline points="${pts}" fill="none" stroke="var(--pool)" stroke-width="2" vector-effect="non-scaling-stroke"/></svg><div class="muted" style="display:flex;justify-content:space-between"><span>${eur(v[0])}</span><span>${eur(v[v.length - 1])}</span></div>`;
           }
 
-          function render(d) {
-            const base = new Date(d.today + "T00:00:00"), p = d.pool;
-            $("#upd").textContent = EMBEDDED ? "Dati di esempio" :
-              "Dati aggiornati al " + new Date(d.generated_at).toLocaleString("it-IT", {dateStyle: "medium", timeStyle: "short"});
+          function periodHTML(p) {
+            const pct = p.total_days ? Math.min(100, p.elapsed / p.total_days * 100) : 0;
+            let when;
+            if (p.status === "current") when = p.days_left > 0 ? `Mancano ${p.days_left} giorni (fino al ${fd(p.end)})` : `Ultimo giorno oggi (${fd(p.end)})`;
+            else if (p.status === "closed") when = `Concluso il ${fd(p.end)}`;
+            else when = `Parte ${p.days_to_start === 1 ? "domani" : "tra " + p.days_to_start + " giorni"} (${fd(p.start)}) e dura fino al ${fd(p.end)}`;
+            const hero = p.entries
+              ? `<div class="big" style="color:var(--pool)">${eur(p.cost_per_entry)} <small>per ingresso</small></div>
+                 <p class="muted">${eur(p.price)} per ${p.entries} ingressi${p.special ? ` (di cui ${p.special} acquagym ★)` : ""} · ${eur(p.cost_per_hour)} all’ora</p>`
+              : `<div class="big" style="color:var(--pool)">–</div><p class="muted">${eur(p.price)} · nessun ingresso ancora</p>`;
+            const proj = p.status !== "closed" ? `<p>Con il ritmo attuale (${nf(p.pace, 1)} a settimana) arriverai a circa <b>${nf(p.projected_entries)}</b> ingressi e <b>${nf(p.projected_minutes / 60)} ore</b>: <b>${eur(p.projected_cost)}</b> per ingresso e <b>${eur(p.projected_cost_hour)}</b> all’ora a fine abbonamento.</p>` : "";
+            const chips = p.status !== "closed" ? '<div class="chips">' + p.targets.map(t => `<span class="chip">${t.missing ? `${nf(t.target)} € tra ${t.missing} ingressi${t.per_week ? ` (${nf(t.per_week, 1)}/sett.)` : ""}` : `✓ sotto ${nf(t.target)} €`}</span>`).join("") + "</div>" : "";
+            const single = p.single_entry_price ? `<p>Con l’ingresso singolo a ${eur(p.single_entry_price)}: ` + (p.saving >= 0 ? `hai già risparmiato <b>${eur(p.saving)}</b>.` : `mancano <b>${Math.max(p.break_even_entries - p.entries, 0)}</b> ingressi per ripagare l’abbonamento.`) + "</p>" : "";
+            const bestWd = p.weekday.some(x => x) ? WD[p.weekday.indexOf(Math.max(...p.weekday))] : null;
+            const dpe = Object.entries(p.daypart).sort((a, b) => b[1] - a[1])[0];
+            const tiles = [
+              ["Tempo totale", hm(p.minutes)],
+              ["Costo all’ora", p.cost_per_hour == null ? null : eur(p.cost_per_hour)],
+              ["Media per ingresso", p.entries ? hm(p.avg_minutes) : null],
+              ["Ingresso più lungo", p.longest ? hm(p.longest) : null],
+              ["Ingressi a settimana", p.entries ? nf(p.per_week, 1) : null],
+              ["Ultime 8 settimane", nf(D.pool.recent_pace, 1) + " a sett."],
+              ["Settimane di fila", p.streak_cur != null ? `${p.streak_cur} (record ${p.streak_best})` : p.streak_best ? `record ${p.streak_best}` : null],
+              ["Dall’ultimo ingresso", p.days_since == null ? null : p.days_since + " giorni"],
+              ["Giorno preferito", bestWd],
+              ["Fascia oraria", dpe && dpe[1] ? dpe[0] : null],
+              ["Mese migliore", p.best_month ? ml(p.best_month) : null],
+              ["Nuoto · acquagym ★", p.entries ? `${p.entries - p.special} · ${p.special}` : null]
+            ].filter(t => t[1] != null).map(t => `<div class="tile"><b>${t[1]}</b><span>${t[0]}</span></div>`).join("");
+            const rows = p.months.map(m => `<tr><td>${ml(m.key)}</td><td>${m.entries}</td><td>${hm(m.minutes)}</td><td>${m.entries ? hm(m.minutes / m.entries) : "–"}</td><td>${m.special || "–"}</td></tr>`).join("");
+            const table = p.months.length ? `<h2>Mese per mese</h2><div style="overflow-x:auto"><table><thead><tr><th>Mese</th><th>Ingressi</th><th>Tempo</th><th>Media</th><th>Acquagym ★</th></tr></thead><tbody>${rows}<tr><td><b>Totale</b></td><td><b>${p.entries}</b></td><td><b>${hm(p.minutes)}</b></td><td><b>${p.entries ? hm(p.avg_minutes) : "–"}</b></td><td><b>${p.special || "–"}</b></td></tr></tbody></table></div>` : "";
+            const charts = p.months.length ? `<div class="grid"><div><h2>Ingressi per mese</h2>${bars(p.months.map(m => ({label: ms(m.key), v: m.entries})), "var(--pool)", 0)}</div><div><h2>Ore per mese</h2>${bars(p.months.map(m => ({label: ms(m.key), v: m.minutes / 60})), "var(--pool)", 1)}</div><div><h2>Giorni della settimana</h2>${bars(p.weekday.map((v, i) => ({label: WS[i], v})), "var(--pool)", 0)}</div></div>` : "";
+            const tr = p.curve.length > 4 ? "<h2>Costo per ingresso nel tempo</h2>" + trend(p.curve) : "";
+            return `${hero}<div class="prog"><span style="width:${pct}%;background:var(--pool)"></span></div><p class="muted">${when}</p>${proj}${chips}${single}<div class="tiles">${tiles}</div>${table}${charts}${tr}`;
+          }
 
+          function renderPool() {
+            const pp = D.pool, t = pp.totals;
+            if (SEL === null) SEL = pp.main;
+            const p = pp.periods[SEL];
+            const tabs = pp.periods.map((x, i) => `<button class="tab${i === SEL ? " on" : ""}" data-i="${i}">${esc(x.name)}</button>`).join("");
+            const st = {current: "in corso", closed: "concluso", future: "non ancora iniziato"}[p.status];
+            $("#pool").innerHTML = `<h2>Piscina e acquagym</h2>
+              <p>Fino a oggi: <b>${eur(t.spent)}</b> spesi per <b>${t.entries}</b> ingressi, cioè <b>${eur(t.cost_per_entry)}</b> per ingresso${t.paid > t.spent ? ` · già versati ${eur(t.paid)} in totale` : ""}.</p>
+              <div class="tabs">${tabs}</div>
+              <h3>${esc(p.name)} <span class="muted">· ${fd(p.start)} – ${fd(p.end)} · ${st}</span></h3>${periodHTML(p)}`;
+            document.querySelectorAll("#pool .tab").forEach(b => b.onclick = () => { SEL = +b.dataset.i; renderPool(); });
+          }
+
+          function renderTime() {
+            const color = Object.fromEntries(D.cats.map(c => [c.name, c.color]));
+            const base = new Date(D.today + "T00:00:00"), cols = [];
+            for (let i = 11; i >= 0; i--) {
+              const d = new Date(base.getFullYear(), base.getMonth() - i, 1);
+              cols.push({key: d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0"), by: {}, tot: 0});
+            }
+            const byCat = {}; let total = 0;
+            D.sessions.forEach(s => {
+              total += s.minutes; byCat[s.cat] = (byCat[s.cat] || 0) + s.minutes;
+              const c = cols.find(c => c.key === s.date.slice(0, 7));
+              if (c) { c.by[s.cat] = (c.by[s.cat] || 0) + s.minutes; c.tot += s.minutes; }
+            });
+            const max = Math.max(...cols.map(c => c.tot), 1);
+            const chart = '<div class="bars">' + cols.map(c => `<div class="b"><em>${c.tot ? nf(c.tot / 60, 1) : ""}</em><div class="col st">${Object.entries(c.by).map(([k, v]) => `<span title="${esc(k)}: ${hm(v)}" style="height:${v / max * 100}%;background:${color[k] || "var(--muted)"}"></span>`).join("")}</div>${ms(c.key)}</div>`).join("") + "</div>";
+            const legend = Object.entries(byCat).sort((a, b) => b[1] - a[1]).map(([k, v]) => `<span class="chip"><i style="background:${color[k] || "var(--muted)"}"></i>${esc(k)} · ${hm(v)}</span>`).join("");
+            $("#time").innerHTML = `<h2>Tempo totale di attività</h2>
+              <div class="tiles"><div class="tile"><b>${hm(total)}</b><span>Totale registrato</span></div>
+              <div class="tile"><b>${hm(cols[11].tot)}</b><span>Questo mese</span></div>
+              <div class="tile"><b>${hm(cols[10].tot)}</b><span>Mese scorso</span></div>
+              <div class="tile"><b>${D.sessions.length}</b><span>Sessioni</span></div></div>
+              <div class="chips">${legend}</div><h2>Ore per mese (ultimi 12 mesi)</h2>${chart}`;
+          }
+
+          function renderRest() {
             const al = [];
-            d.tennis.rackets.forEach(r => { if (r.status !== "ok") al.push([r.status === "due" ? "bad" : "warn",
-              `${r.name}: ${nf(r.hours_since_strings, 1)} ore dall’ultimo cambio corde (limite ${r.limit}). ` +
-              (r.status === "due" ? "È ora di cambiarle." : "Si avvicina il momento di cambiarle.")]); });
-            if (p.days_left >= 0 && p.days_left <= 30) al.push(["warn", `L’abbonamento della piscina scade tra ${p.days_left} giorni (${fd(p.end)}).`]);
+            D.tennis.rackets.forEach(r => { if (r.status !== "ok") al.push([r.status === "due" ? "bad" : "warn",
+              `${esc(r.name)}: ${nf(r.hours_since_strings, 1)} ore dall’ultimo cambio corde (limite ${r.limit}). ` + (r.status === "due" ? "È ora di cambiarle." : "Si avvicina il momento di cambiarle.")]); });
+            const lp = D.pool.periods[D.pool.periods.length - 1];
+            if (lp.days_left >= 0 && lp.days_left <= 30) al.push(["warn", `L’abbonamento della piscina scade tra ${lp.days_left} giorni (${fd(lp.end)}).`]);
             $("#alerts").innerHTML = al.map(a => `<div class="banner ${a[0]}">${a[1]}</div>`).join("");
 
-            const pct = Math.min(100, Math.max(0, (p.days_total - p.days_left) / p.days_total * 100));
-            const chips = p.targets.map(t => `<span class="chip">${t.missing ? `${nf(t.target)} € tra ${t.missing} ingressi` : `✓ sotto ${nf(t.target)} €`}</span>`).join("");
-            const single = p.single_entry_price ? `<p>Con l’ingresso singolo a ${eur(p.single_entry_price)}: ` +
-              (p.saving >= 0 ? `hai già risparmiato <b>${eur(p.saving)}</b>.` : `mancano <b>${Math.max(p.break_even_entries - p.entries, 0)}</b> ingressi per ripagare l’abbonamento.`) + "</p>" : "";
-            $("#pool").innerHTML = `<h2>Piscina · abbonamento di ${p.months} mesi da ${eur(p.price)}</h2>
-              <div class="big" style="color:var(--pool)">${eur(p.cost_per_entry)} <small>per ingresso</small></div>
-              <p class="muted">${p.entries} ingressi dal ${fd(p.start)} · media ${p.avg_minutes} minuti · ${nf(p.per_week, 1)} a settimana</p>
-              <div class="prog"><span style="width:${pct}%;background:var(--pool)"></span></div>
-              <p class="muted">${p.days_left >= 0 ? `Mancano ${p.days_left} giorni alla scadenza (${fd(p.end)})` : `Abbonamento scaduto il ${fd(p.end)}`}</p>
-              <p>Con questo ritmo arriverai a circa <b>${nf(p.projected_entries)}</b> ingressi: <b>${eur(p.projected_cost)}</b> ciascuno a fine abbonamento.</p>
-              <div class="chips">${chips}</div>${single}
-              <h2 style="margin-top:14px">Ingressi per mese</h2>${bars(byMonth(p.sessions, () => 1, base), "var(--pool)", 0)}`;
+            const pe = $("#pending");
+            if (D.pending && D.pending.length) {
+              pe.hidden = false;
+              pe.innerHTML = `<h2>Da confermare</h2><p>Questi eventi per tutto il giorno non sono conteggiati. Vuoi includerli?</p>
+                <ul>${D.pending.map(x => `<li><span>${esc(x.title)}</span><span class="muted">${fd(x.date)}</span></li>`).join("")}</ul>
+                <p class="muted">Apri <code>config.json</code> e in <code>decisions</code> scrivi, per esempio, <code>"${esc(D.pending[0].title)}": "Piscina"</code> (oppure <code>"ignora"</code>).${D.config_url ? ` <a href="${D.config_url}" rel="noopener">Apri config.json</a>` : ""}</p>`;
+            } else pe.hidden = true;
+
+            $("#oth").hidden = !D.others.length;
+            $("#others").innerHTML = D.others.map(o => `<article class="card"><h3>${esc(o.name)}</h3><div class="big">${hm(o.minutes)}</div><p class="muted">${o.sessions} sessioni · media ${hm(o.avg_minutes)} · ultima il ${fd(o.last)}</p></article>`).join("");
 
             const col = {ok: "var(--ten)", warn: "var(--warn)", due: "var(--bad)"};
-            $("#rackets").innerHTML = d.tennis.rackets.length ? d.tennis.rackets.map(r => {
+            $("#rackets").innerHTML = D.tennis.rackets.length ? D.tennis.rackets.map(r => {
               const w = Math.min(100, r.hours_since_strings / r.limit * 100);
               const st = r.status === "due" ? "Corde da cambiare" : `Mancano circa ${nf(r.limit - r.hours_since_strings, 1)} ore`;
-              return `<article class="card"><h3>${r.name}</h3>
+              return `<article class="card"><h3>${esc(r.name)}</h3>
                 <div class="big" style="color:${col[r.status]}">${nf(r.hours_since_strings, 1)} <small>/ ${r.limit} ore</small></div>
                 <div class="prog"><span style="width:${w}%;background:${col[r.status]}"></span></div>
                 <p><b style="color:${col[r.status]}">${st}</b></p>
                 <p class="muted">${r.last_strings ? "Ultimo cambio corde: " + fd(r.last_strings) : "Nessun cambio corde registrato"} · totale ${nf(r.hours_total, 1)} ore in ${r.sessions} sessioni</p></article>`;
-            }).join("") : '<div class="card muted">Nessuna sessione trovata nel calendario.</div>';
+            }).join("") : '<div class="card muted">Nessuna sessione di tennis trovata nel calendario.</div>';
 
-            $("#tbars").innerHTML = bars(byMonth(d.tennis.sessions, s => s.minutes / 60, base), "var(--ten)", 1);
-
+            const color = Object.fromEntries(D.cats.map(c => [c.name, c]));
             const items = [
-              ...p.sessions.map(s => ({date: s.date, time: s.time, t: `Piscina ${s.minutes} minuti`, c: "var(--pool)"})),
-              ...d.tennis.sessions.map(s => ({date: s.date, time: s.time, t: `${s.activity} ${dur(s.minutes)} – ${s.racket}`, c: "var(--ten)"})),
-              ...d.tennis.changes.map(s => ({date: s.date, time: s.time, t: `Corde cambiate – ${s.racket}`, c: "var(--warn)"}))
+              ...D.sessions.map(s => ({date: s.date, time: s.time, c: (color[s.cat] || {}).color || "var(--muted)",
+                t: esc(s.cat) + (color[s.cat] && color[s.cat].special ? " ★" : "") + " " + hm(s.minutes) + (s.racket ? " – " + esc(s.racket) : "")})),
+              ...D.tennis.changes.map(s => ({date: s.date, time: s.time, c: "var(--warn)", t: "Corde cambiate – " + esc(s.racket)}))
             ].sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time)).slice(0, 10);
             $("#recent").innerHTML = items.map(i => `<li><span><i style="background:${i.c}"></i>${i.t}</span><span class="muted">${fd(i.date)}</span></li>`).join("");
           }
 
+          function render() {
+            $("#upd").textContent = EMBEDDED ? "Dati di esempio" : "Dati aggiornati al " + new Date(D.generated_at).toLocaleString("it-IT", {dateStyle: "medium", timeStyle: "short"});
+            renderPool(); renderTime(); renderRest();
+          }
+
           (async () => {
-            try { render(EMBEDDED || await (await fetch("data.json?" + Date.now())).json()); }
-            catch (e) { document.querySelector("main").innerHTML = '<div class="card"><h3>Dati non disponibili</h3><p class="muted">Non riesco a leggere data.json. Controlla che l’aggiornamento automatico sia andato a buon fine.</p></div>'; }
+            try { D = EMBEDDED || await (await fetch("data.json?" + Date.now())).json(); render(); }
+            catch (e) { document.querySelector("main").innerHTML = '<div class="card"><h3>Dati non disponibili</h3><p class="muted">Non riesco a leggere data.json. Controlla che l’aggiornamento automatico sia andato a buon fine.</p></div>'; console.error(e); }
           })();
           </script>
           </body>
           </html>
           __EOF__
-          if [ ! -f "config.json" ]; then
+          if [ ! -f "config.json" ] || ! grep -q '"periods"' "config.json"; then
             mkdir -p "$(dirname "config.json")"
             cat > "config.json" <<'__EOF__'
           {
             "pool": {
-              "price": 990,
-              "months": 16,
-              "start_date": null,
+              "periods": [
+                {
+                  "name": "Parziale",
+                  "start": "2026-09-07",
+                  "end": "2026-12-07",
+                  "price": 325
+                },
+                {
+                  "name": "Abbonamento 16 mesi",
+                  "start": "2026-12-08",
+                  "end": "2028-04-08",
+                  "price": 990
+                }
+              ],
               "single_entry_price": null,
               "inactivity_days": 10,
-              "expiry_alert_days": [30, 7, 1],
-              "cost_targets": [10, 8, 6, 5]
+              "expiry_alert_days": [
+                30,
+                7,
+                1
+              ],
+              "cost_targets": [
+                10,
+                8,
+                6,
+                5
+              ]
             },
+            "workouts": [
+              {
+                "name": "Acquagym",
+                "match": "acquagym",
+                "pool_entry": true,
+                "special": true,
+                "default_minutes": 45,
+                "color": "#E8A317"
+              },
+              {
+                "name": "Piscina",
+                "match": "^piscina\\b",
+                "pool_entry": true,
+                "default_minutes": 30,
+                "color": "#039BE5"
+              },
+              {
+                "name": "Palestra",
+                "match": "^palestra\\b",
+                "pool_entry": false,
+                "default_minutes": 60,
+                "color": "#7E57C2"
+              },
+              {
+                "name": "Vogatore",
+                "match": "^vogatore\\b",
+                "pool_entry": false,
+                "default_minutes": 30,
+                "color": "#00897B"
+              }
+            ],
             "tennis": {
-              "activities": ["Tennis"],
+              "activities": [
+                "Tennis"
+              ],
               "string_alert_hours": 15,
-              "string_warn_hours": 12
-            }
+              "string_warn_hours": 12,
+              "color": "#0B8043"
+            },
+            "decisions": {}
           }
           __EOF__
           fi
