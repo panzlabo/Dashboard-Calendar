@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-12-08T12:37+00:00",
+ "generated_at": "2026-12-08T21:13+00:00",
  "today": "2026-12-08",
  "cats": [
   {
@@ -53,6 +53,8 @@
     "minutes": 773,
     "avg_minutes": 25,
     "longest": 40,
+    "daily_cost": 3.53,
+    "remaining_days": 0,
     "cost_per_entry": 10.48,
     "cost_per_hour": 25.23,
     "per_week": 2.36,
@@ -91,25 +93,33 @@
       "key": "2026-09",
       "entries": 10,
       "minutes": 261,
-      "special": 0
+      "special": 0,
+      "cum_entries": 10,
+      "cum_cost": 32.5
      },
      {
       "key": "2026-10",
       "entries": 7,
       "minutes": 177,
-      "special": 0
+      "special": 0,
+      "cum_entries": 17,
+      "cum_cost": 19.12
      },
      {
       "key": "2026-11",
       "entries": 12,
       "minutes": 310,
-      "special": 2
+      "special": 2,
+      "cum_entries": 29,
+      "cum_cost": 11.21
      },
      {
       "key": "2026-12",
       "entries": 2,
       "minutes": 25,
-      "special": 0
+      "special": 0,
+      "cum_entries": 31,
+      "cum_cost": 10.48
      }
     ],
     "weekday": [
@@ -256,7 +266,8 @@
       "date": "2026-12-07",
       "cost": 10.48
      }
-    ]
+    ],
+    "benchmark": null
    },
    {
     "name": "Abbonamento 16 mesi",
@@ -273,6 +284,8 @@
     "minutes": 0,
     "avg_minutes": 0,
     "longest": 0,
+    "daily_cost": 2.03,
+    "remaining_days": 487,
     "cost_per_entry": null,
     "cost_per_hour": null,
     "per_week": 0.0,
@@ -311,7 +324,9 @@
       "key": "2026-12",
       "entries": 0,
       "minutes": 0,
-      "special": 0
+      "special": 0,
+      "cum_entries": 0,
+      "cum_cost": null
      }
     ],
     "weekday": [
@@ -333,13 +348,23 @@
     "streak_best": 0,
     "last_entry": null,
     "days_since": null,
-    "curve": []
+    "curve": [],
+    "benchmark": {
+     "name": "Parziale",
+     "cost_per_entry": 10.48,
+     "entries_needed": 95,
+     "missing": 95,
+     "per_week": 1.4
+    }
    }
   ],
   "main": 1,
   "totals": {
    "spent": 1315,
    "paid": 1315,
+   "days_all": 580,
+   "days_started": 580,
+   "daily_all": 2.27,
    "entries": 31,
    "minutes": 773,
    "cost_per_entry": 42.42,

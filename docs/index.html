@@ -108,11 +108,19 @@ function periodHTML(p) {
   else when = `Parte ${p.days_to_start === 1 ? "domani" : "tra " + p.days_to_start + " giorni"} (${fd(p.start)}) e dura fino al ${fd(p.end)}`;
   const hero = p.entries
     ? `<div class="big" style="color:var(--pool)">${eur(p.cost_per_entry)} <small>per ingresso</small></div>
-       <p class="muted">${eur(p.price)} per ${p.entries} ingressi${p.special ? ` (di cui ${p.special} acquagym ★)` : ""} · ${eur(p.cost_per_hour)} all’ora</p>`
-    : `<div class="big" style="color:var(--pool)">–</div><p class="muted">${eur(p.price)} · nessun ingresso ancora</p>`;
+       <p class="muted">${eur(p.price)} ÷ ${p.entries} ingressi${p.special ? ` (di cui ${p.special} acquagym ★)` : ""} · ${eur(p.cost_per_hour)} all’ora · ${eur(p.daily_cost)} al giorno</p>`
+    : `<div class="big" style="color:var(--pool)">–</div><p class="muted">${eur(p.price)} · nessun ingresso ancora · ${eur(p.daily_cost)} al giorno</p>`;
   const proj = p.status !== "closed" ? `<p>Con il ritmo attuale (${nf(p.pace, 1)} a settimana) arriverai a circa <b>${nf(p.projected_entries)}</b> ingressi e <b>${nf(p.projected_minutes / 60)} ore</b>: <b>${eur(p.projected_cost)}</b> per ingresso e <b>${eur(p.projected_cost_hour)}</b> all’ora a fine abbonamento.</p>` : "";
-  const chips = p.status !== "closed" ? '<div class="chips">' + p.targets.map(t => `<span class="chip">${t.missing ? `${nf(t.target)} € tra ${t.missing} ingressi${t.per_week ? ` (${nf(t.per_week, 1)}/sett.)` : ""}` : `✓ sotto ${nf(t.target)} €`}</span>`).join("") + "</div>" : "";
+  const chips = p.status !== "closed" ? '<h2>Costo per ingresso a fine abbonamento</h2><div class="chips">' + p.targets.map(t => `<span class="chip">${t.missing ? `${nf(t.target)} € tra ${t.missing} ingressi${t.per_week ? ` (${nf(t.per_week, 1)}/sett.)` : ""}` : `✓ sotto ${nf(t.target)} €`}</span>`).join("") + "</div>" : "";
   const single = p.single_entry_price ? `<p>Con l’ingresso singolo a ${eur(p.single_entry_price)}: ` + (p.saving >= 0 ? `hai già risparmiato <b>${eur(p.saving)}</b>.` : `mancano <b>${Math.max(p.break_even_entries - p.entries, 0)}</b> ingressi per ripagare l’abbonamento.`) + "</p>" : "";
+  let bench = "";
+  if (p.benchmark) {
+    const b = p.benchmark, cmp = x => (x <= b.cost_per_entry ? "meglio" : "peggio") + " di " + eur(Math.abs(x - b.cost_per_entry));
+    const now = p.cost_per_entry == null ? "" : ` Ora sei a <b>${eur(p.cost_per_entry)}</b> (${cmp(p.cost_per_entry)}).`;
+    const fin = p.projected_cost == null || p.status === "closed" ? "" : ` Con il ritmo attuale chiuderai a <b>${eur(p.projected_cost)}</b> (${cmp(p.projected_cost)}).`;
+    const need = b.missing > 0 ? ` Per pareggiarlo servono <b>${b.entries_needed}</b> ingressi in tutto: te ne mancano <b>${b.missing}</b>${b.per_week ? ` (circa ${nf(b.per_week, 1)} a settimana fino alla scadenza)` : ""}.` : " ✓ Già pareggiato.";
+    bench = `<div class="tile" style="margin:12px 0"><b>Confronto con “${esc(b.name)}”</b><p>“${esc(b.name)}” è costato ${eur(b.cost_per_entry)} a ingresso.${now}${fin}${need}</p></div>`;
+  }
   const bestWd = p.weekday.some(x => x) ? WD[p.weekday.indexOf(Math.max(...p.weekday))] : null;
   const dpe = Object.entries(p.daypart).sort((a, b) => b[1] - a[1])[0];
   const tiles = [
@@ -129,11 +137,18 @@ function periodHTML(p) {
     ["Mese migliore", p.best_month ? ml(p.best_month) : null],
     ["Nuoto · acquagym ★", p.entries ? `${p.entries - p.special} · ${p.special}` : null]
   ].filter(t => t[1] != null).map(t => `<div class="tile"><b>${t[1]}</b><span>${t[0]}</span></div>`).join("");
-  const rows = p.months.map(m => `<tr><td>${ml(m.key)}</td><td>${m.entries}</td><td>${hm(m.minutes)}</td><td>${m.entries ? hm(m.minutes / m.entries) : "–"}</td><td>${m.special || "–"}</td></tr>`).join("");
-  const table = p.months.length ? `<h2>Mese per mese</h2><div style="overflow-x:auto"><table><thead><tr><th>Mese</th><th>Ingressi</th><th>Tempo</th><th>Media</th><th>Acquagym ★</th></tr></thead><tbody>${rows}<tr><td><b>Totale</b></td><td><b>${p.entries}</b></td><td><b>${hm(p.minutes)}</b></td><td><b>${p.entries ? hm(p.avg_minutes) : "–"}</b></td><td><b>${p.special || "–"}</b></td></tr></tbody></table></div>` : "";
+  const rows = p.months.map(m => `<tr><td>${ml(m.key)}</td><td>${m.entries}</td><td>${hm(m.minutes)}</td><td>${m.entries ? hm(m.minutes / m.entries) : "–"}</td><td>${m.special || "–"}</td><td>${eur(m.cum_cost)}</td></tr>`).join("");
+  const table = p.months.length ? `<h2>Mese per mese</h2><div style="overflow-x:auto"><table><thead><tr><th>Mese</th><th>Ingressi</th><th>Tempo</th><th>Media</th><th>Acquagym ★</th><th>€/ingresso a fine mese</th></tr></thead><tbody>${rows}<tr><td><b>Totale</b></td><td><b>${p.entries}</b></td><td><b>${hm(p.minutes)}</b></td><td><b>${p.entries ? hm(p.avg_minutes) : "–"}</b></td><td><b>${p.special || "–"}</b></td><td><b>${eur(p.cost_per_entry)}</b></td></tr></tbody></table></div>` : "";
   const charts = p.months.length ? `<div class="grid"><div><h2>Ingressi per mese</h2>${bars(p.months.map(m => ({label: ms(m.key), v: m.entries})), "var(--pool)", 0)}</div><div><h2>Ore per mese</h2>${bars(p.months.map(m => ({label: ms(m.key), v: m.minutes / 60})), "var(--pool)", 1)}</div><div><h2>Giorni della settimana</h2>${bars(p.weekday.map((v, i) => ({label: WS[i], v})), "var(--pool)", 0)}</div></div>` : "";
   const tr = p.curve.length > 4 ? "<h2>Costo per ingresso nel tempo</h2>" + trend(p.curve) : "";
-  return `${hero}<div class="prog"><span style="width:${pct}%;background:var(--pool)"></span></div><p class="muted">${when}</p>${proj}${chips}${single}<div class="tiles">${tiles}</div>${table}${charts}${tr}`;
+  return `${hero}<div class="prog"><span style="width:${pct}%;background:var(--pool)"></span></div><p class="muted">${when}</p>${proj}${chips}${single}${bench}<div class="tiles">${tiles}</div>${table}${charts}${tr}`;
+}
+
+function summaryHTML() {
+  const ps = D.pool.periods, t = D.pool.totals, fut = ps.filter(p => p.status === "future");
+  const row = p => `<tr><td>${esc(p.name)}<br><span class="muted">${fd(p.start)} – ${fd(p.end)}</span></td><td>${p.total_days}</td><td>${eur(p.price)}</td><td>${p.entries || "–"}</td><td>${p.minutes ? hm(p.minutes) : "–"}</td><td>${eur(p.cost_per_entry)}</td><td>${eur(p.cost_per_hour)}</td><td>${eur(p.daily_cost)}</td></tr>`;
+  const note = fut.length ? `<p class="muted">Il totale conta solo i periodi già iniziati: ${fut.map(p => `“${esc(p.name)}” entra dal ${fd(p.start)}`).join(", ")}.</p>` : "";
+  return `<div style="overflow-x:auto"><table><thead><tr><th>Periodo</th><th>Giorni</th><th>Costo</th><th>Ingressi</th><th>Tempo</th><th>€/ingresso</th><th>€/ora</th><th>€/giorno</th></tr></thead><tbody>${ps.map(row).join("")}<tr><td><b>Totale</b></td><td><b>${t.days_started}</b></td><td><b>${eur(t.spent)}</b></td><td><b>${t.entries || "–"}</b></td><td><b>${t.minutes ? hm(t.minutes) : "–"}</b></td><td><b>${eur(t.cost_per_entry)}</b></td><td><b>${eur(t.cost_per_hour)}</b></td><td><b>${t.days_started ? eur(t.spent / t.days_started) : "–"}</b></td></tr></tbody></table></div>${note}`;
 }
 
 function renderPool() {
@@ -143,7 +158,7 @@ function renderPool() {
   const tabs = pp.periods.map((x, i) => `<button class="tab${i === SEL ? " on" : ""}" data-i="${i}">${esc(x.name)}</button>`).join("");
   const st = {current: "in corso", closed: "concluso", future: "non ancora iniziato"}[p.status];
   $("#pool").innerHTML = `<h2>Piscina e acquagym</h2>
-    <p>Fino a oggi: <b>${eur(t.spent)}</b> spesi per <b>${t.entries}</b> ingressi, cioè <b>${eur(t.cost_per_entry)}</b> per ingresso${t.paid > t.spent ? ` · già versati ${eur(t.paid)} in totale` : ""}.</p>
+    <p>Fino a oggi: <b>${eur(t.spent)}</b> spesi per <b>${t.entries}</b> ingressi, cioè <b>${eur(t.cost_per_entry)}</b> per ingresso${t.paid > t.spent ? ` · già versati ${eur(t.paid)} in totale` : ""}.</p>${summaryHTML()}
     <div class="tabs">${tabs}</div>
     <h3>${esc(p.name)} <span class="muted">· ${fd(p.start)} – ${fd(p.end)} · ${st}</span></h3>${periodHTML(p)}`;
   document.querySelectorAll("#pool .tab").forEach(b => b.onclick = () => { SEL = +b.dataset.i; renderPool(); });
