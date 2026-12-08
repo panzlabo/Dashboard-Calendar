@@ -1,108 +1,41 @@
 {
- "generated_at": "2026-12-08T10:46+00:00",
+ "generated_at": "2026-12-08T12:37+00:00",
  "today": "2026-12-08",
  "cats": [
   {
    "name": "Acquagym",
    "color": "#E8A317",
-   "special": true
+   "special": true,
+   "rule": true
   },
   {
    "name": "Piscina",
    "color": "#039BE5",
-   "special": false
+   "special": false,
+   "rule": true
   },
   {
    "name": "Palestra",
    "color": "#7E57C2",
-   "special": false
+   "special": false,
+   "rule": true
   },
   {
    "name": "Vogatore",
    "color": "#00897B",
-   "special": false
+   "special": false,
+   "rule": true
   },
   {
    "name": "Tennis",
    "color": "#0B8043",
-   "special": false
+   "special": false,
+   "rule": false
   }
  ],
  "config_url": "https://github.com/panzlabo/Dashboard-Calendar/edit/main/config.json",
- "pending": [
-  {
-   "date": "2026-09-07",
-   "title": "25 Min piscina"
-  },
-  {
-   "date": "2026-09-09",
-   "title": "25 Min piscina"
-  },
-  {
-   "date": "2026-09-10",
-   "title": "25 Min piscina"
-  },
-  {
-   "date": "2026-09-13",
-   "title": "25 Min piscina"
-  },
-  {
-   "date": "2026-09-14",
-   "title": "25 Min piscina"
-  },
-  {
-   "date": "2026-09-20",
-   "title": "25min piscina"
-  },
-  {
-   "date": "2026-09-21",
-   "title": "25 Min piscina"
-  },
-  {
-   "date": "2026-09-25",
-   "title": "30min piscina"
-  },
-  {
-   "date": "2026-09-29",
-   "title": "26 min piscina"
-  },
-  {
-   "date": "2026-10-03",
-   "title": "25min piscina"
-  },
-  {
-   "date": "2026-10-06",
-   "title": "25 Min piscina"
-  },
-  {
-   "date": "2026-10-19",
-   "title": "25 Min piscina"
-  },
-  {
-   "date": "2026-10-25",
-   "title": "25 minuti piscina"
-  },
-  {
-   "date": "2026-10-29",
-   "title": "25 Min piscina"
-  },
-  {
-   "date": "2026-11-02",
-   "title": "25 Min piscina"
-  },
-  {
-   "date": "2026-11-03",
-   "title": "25 Min piscina"
-  },
-  {
-   "date": "2026-11-16",
-   "title": "40 Min acqua gym"
-  },
-  {
-   "date": "2026-11-19",
-   "title": "25 Min piscina"
-  }
- ],
+ "repo": "panzlabo/Dashboard-Calendar",
+ "pending": [],
  "pool": {
   "periods": [
    {
@@ -115,38 +48,38 @@
     "elapsed": 92,
     "days_left": -1,
     "days_to_start": null,
-    "entries": 12,
-    "special": 1,
-    "minutes": 272,
-    "avg_minutes": 23,
-    "longest": 27,
-    "cost_per_entry": 27.08,
-    "cost_per_hour": 71.69,
-    "per_week": 0.91,
-    "pace": 0.91,
-    "projected_entries": 12,
-    "projected_minutes": 272,
-    "projected_cost": 27.08,
-    "projected_cost_hour": 71.69,
+    "entries": 31,
+    "special": 2,
+    "minutes": 773,
+    "avg_minutes": 25,
+    "longest": 40,
+    "cost_per_entry": 10.48,
+    "cost_per_hour": 25.23,
+    "per_week": 2.36,
+    "pace": 2.36,
+    "projected_entries": 31,
+    "projected_minutes": 773,
+    "projected_cost": 10.48,
+    "projected_cost_hour": 25.23,
     "targets": [
      {
       "target": 10,
-      "missing": 21,
+      "missing": 2,
       "per_week": null
      },
      {
       "target": 8,
-      "missing": 29,
+      "missing": 10,
       "per_week": null
      },
      {
       "target": 6,
-      "missing": 43,
+      "missing": 24,
       "per_week": null
      },
      {
       "target": 5,
-      "missing": 53,
+      "missing": 34,
       "per_week": null
      }
     ],
@@ -156,21 +89,21 @@
     "months": [
      {
       "key": "2026-09",
-      "entries": 0,
-      "minutes": 0,
+      "entries": 10,
+      "minutes": 261,
       "special": 0
      },
      {
       "key": "2026-10",
-      "entries": 2,
-      "minutes": 52,
+      "entries": 7,
+      "minutes": 177,
       "special": 0
      },
      {
       "key": "2026-11",
-      "entries": 8,
-      "minutes": 195,
-      "special": 1
+      "entries": 12,
+      "minutes": 310,
+      "special": 2
      },
      {
       "key": "2026-12",
@@ -180,72 +113,148 @@
      }
     ],
     "weekday": [
-     3,
-     5,
-     0,
+     9,
+     8,
      2,
-     0,
+     5,
      1,
-     1
+     2,
+     4
     ],
     "daypart": {
      "mattina": 0,
-     "pomeriggio": 2,
+     "pomeriggio": 3,
      "sera": 10
     },
     "best_month": "2026-11",
     "streak_cur": null,
-    "streak_best": 7,
+    "streak_best": 8,
     "last_entry": "2026-12-07",
     "days_since": null,
     "curve": [
      {
-      "date": "2026-10-27",
+      "date": "2026-09-07",
       "cost": 325.0
      },
      {
-      "date": "2026-10-27",
+      "date": "2026-09-09",
       "cost": 162.5
      },
      {
-      "date": "2026-11-05",
+      "date": "2026-09-10",
       "cost": 108.33
      },
      {
-      "date": "2026-11-12",
+      "date": "2026-09-13",
       "cost": 81.25
      },
      {
-      "date": "2026-11-14",
+      "date": "2026-09-14",
       "cost": 65.0
      },
      {
-      "date": "2026-11-17",
+      "date": "2026-09-20",
       "cost": 54.17
      },
      {
-      "date": "2026-11-22",
+      "date": "2026-09-21",
       "cost": 46.43
      },
      {
-      "date": "2026-11-23",
+      "date": "2026-09-23",
       "cost": 40.62
      },
      {
-      "date": "2026-11-24",
+      "date": "2026-09-25",
       "cost": 36.11
      },
      {
-      "date": "2026-11-30",
+      "date": "2026-09-29",
       "cost": 32.5
      },
      {
-      "date": "2026-12-01",
+      "date": "2026-10-03",
       "cost": 29.55
      },
      {
-      "date": "2026-12-07",
+      "date": "2026-10-06",
       "cost": 27.08
+     },
+     {
+      "date": "2026-10-19",
+      "cost": 25.0
+     },
+     {
+      "date": "2026-10-25",
+      "cost": 23.21
+     },
+     {
+      "date": "2026-10-27",
+      "cost": 21.67
+     },
+     {
+      "date": "2026-10-27",
+      "cost": 20.31
+     },
+     {
+      "date": "2026-10-29",
+      "cost": 19.12
+     },
+     {
+      "date": "2026-11-02",
+      "cost": 18.06
+     },
+     {
+      "date": "2026-11-03",
+      "cost": 17.11
+     },
+     {
+      "date": "2026-11-05",
+      "cost": 16.25
+     },
+     {
+      "date": "2026-11-12",
+      "cost": 15.48
+     },
+     {
+      "date": "2026-11-14",
+      "cost": 14.77
+     },
+     {
+      "date": "2026-11-16",
+      "cost": 14.13
+     },
+     {
+      "date": "2026-11-17",
+      "cost": 13.54
+     },
+     {
+      "date": "2026-11-19",
+      "cost": 13.0
+     },
+     {
+      "date": "2026-11-22",
+      "cost": 12.5
+     },
+     {
+      "date": "2026-11-23",
+      "cost": 12.04
+     },
+     {
+      "date": "2026-11-24",
+      "cost": 11.61
+     },
+     {
+      "date": "2026-11-30",
+      "cost": 11.21
+     },
+     {
+      "date": "2026-12-01",
+      "cost": 10.83
+     },
+     {
+      "date": "2026-12-07",
+      "cost": 10.48
      }
     ]
    },
@@ -267,11 +276,11 @@
     "cost_per_entry": null,
     "cost_per_hour": null,
     "per_week": 0.0,
-    "pace": 1.5,
-    "projected_entries": 104,
-    "projected_minutes": 3131,
-    "projected_cost": 9.49,
-    "projected_cost_hour": 18.97,
+    "pace": 2.38,
+    "projected_entries": 165,
+    "projected_minutes": 4957,
+    "projected_cost": 5.99,
+    "projected_cost_hour": 11.98,
     "targets": [
      {
       "target": 10,
@@ -331,15 +340,127 @@
   "totals": {
    "spent": 1315,
    "paid": 1315,
-   "entries": 12,
-   "minutes": 272,
-   "cost_per_entry": 109.58,
-   "cost_per_hour": 290.07
+   "entries": 31,
+   "minutes": 773,
+   "cost_per_entry": 42.42,
+   "cost_per_hour": 102.07
   },
-  "recent_pace": 1.5
+  "recent_pace": 2.38
  },
  "others": [],
  "sessions": [
+  {
+   "date": "2026-09-07",
+   "time": "",
+   "minutes": 25,
+   "cat": "Piscina",
+   "pool": true,
+   "special": false
+  },
+  {
+   "date": "2026-09-09",
+   "time": "",
+   "minutes": 25,
+   "cat": "Piscina",
+   "pool": true,
+   "special": false
+  },
+  {
+   "date": "2026-09-10",
+   "time": "",
+   "minutes": 25,
+   "cat": "Piscina",
+   "pool": true,
+   "special": false
+  },
+  {
+   "date": "2026-09-13",
+   "time": "",
+   "minutes": 25,
+   "cat": "Piscina",
+   "pool": true,
+   "special": false
+  },
+  {
+   "date": "2026-09-14",
+   "time": "",
+   "minutes": 25,
+   "cat": "Piscina",
+   "pool": true,
+   "special": false
+  },
+  {
+   "date": "2026-09-20",
+   "time": "",
+   "minutes": 25,
+   "cat": "Piscina",
+   "pool": true,
+   "special": false
+  },
+  {
+   "date": "2026-09-21",
+   "time": "",
+   "minutes": 25,
+   "cat": "Piscina",
+   "pool": true,
+   "special": false
+  },
+  {
+   "date": "2026-09-23",
+   "time": "12:00",
+   "minutes": 30,
+   "cat": "Piscina",
+   "pool": true,
+   "special": false
+  },
+  {
+   "date": "2026-09-25",
+   "time": "",
+   "minutes": 30,
+   "cat": "Piscina",
+   "pool": true,
+   "special": false
+  },
+  {
+   "date": "2026-09-29",
+   "time": "",
+   "minutes": 26,
+   "cat": "Piscina",
+   "pool": true,
+   "special": false
+  },
+  {
+   "date": "2026-10-03",
+   "time": "",
+   "minutes": 25,
+   "cat": "Piscina",
+   "pool": true,
+   "special": false
+  },
+  {
+   "date": "2026-10-06",
+   "time": "",
+   "minutes": 25,
+   "cat": "Piscina",
+   "pool": true,
+   "special": false
+  },
+  {
+   "date": "2026-10-19",
+   "time": "",
+   "minutes": 25,
+   "cat": "Piscina",
+   "pool": true,
+   "special": false
+  },
+  {
+   "date": "2026-10-25",
+   "time": "",
+   "minutes": 25,
+   "cat": "Piscina",
+   "pool": true,
+   "special": false
+  },
   {
    "date": "2026-10-27",
    "time": "22:26",
@@ -352,6 +473,30 @@
    "date": "2026-10-27",
    "time": "22:28",
    "minutes": 27,
+   "cat": "Piscina",
+   "pool": true,
+   "special": false
+  },
+  {
+   "date": "2026-10-29",
+   "time": "",
+   "minutes": 25,
+   "cat": "Piscina",
+   "pool": true,
+   "special": false
+  },
+  {
+   "date": "2026-11-02",
+   "time": "",
+   "minutes": 25,
+   "cat": "Piscina",
+   "pool": true,
+   "special": false
+  },
+  {
+   "date": "2026-11-03",
+   "time": "",
+   "minutes": 25,
    "cat": "Piscina",
    "pool": true,
    "special": false
@@ -381,9 +526,25 @@
    "special": true
   },
   {
+   "date": "2026-11-16",
+   "time": "",
+   "minutes": 40,
+   "cat": "Acquagym",
+   "pool": true,
+   "special": true
+  },
+  {
    "date": "2026-11-17",
    "time": "21:05",
    "minutes": 20,
+   "cat": "Piscina",
+   "pool": true,
+   "special": false
+  },
+  {
+   "date": "2026-11-19",
+   "time": "",
+   "minutes": 25,
    "cat": "Piscina",
    "pool": true,
    "special": false

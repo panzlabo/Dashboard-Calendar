@@ -54,6 +54,13 @@ ul{list-style:none;margin:0;padding:0}
 li{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid var(--line);font-size:15px}
 li:first-child{border-top:0}
 li i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:8px}
+.pr{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 0;border-top:1px solid var(--line)}
+.pr:first-child{border-top:0}
+.pt{flex:1 1 200px;display:grid}
+.pr select,#tokin{font:inherit;font-size:14px;padding:6px 8px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--fg)}
+#tokin{width:min(100%,320px)}
+.rb{width:38px;height:38px;border-radius:50%;border:0;font-size:18px;color:#fff;cursor:pointer}
+.rb.ok{background:#1e8e3e}.rb.no{background:#d93025}
 </style>
 </head>
 <body>
@@ -174,13 +181,7 @@ function renderRest() {
   if (lp.days_left >= 0 && lp.days_left <= 30) al.push(["warn", `L’abbonamento della piscina scade tra ${lp.days_left} giorni (${fd(lp.end)}).`]);
   $("#alerts").innerHTML = al.map(a => `<div class="banner ${a[0]}">${a[1]}</div>`).join("");
 
-  const pe = $("#pending");
-  if (D.pending && D.pending.length) {
-    pe.hidden = false;
-    pe.innerHTML = `<h2>Da confermare</h2><p>Questi eventi per tutto il giorno non sono conteggiati. Vuoi includerli?</p>
-      <ul>${D.pending.map(x => `<li><span>${esc(x.title)}</span><span class="muted">${fd(x.date)}</span></li>`).join("")}</ul>
-      <p class="muted">Apri <code>config.json</code> e in <code>decisions</code> scrivi, per esempio, <code>"${esc(D.pending[0].title)}": "Piscina"</code> (oppure <code>"ignora"</code>).${D.config_url ? ` <a href="${D.config_url}" rel="noopener">Apri config.json</a>` : ""}</p>`;
-  } else pe.hidden = true;
+  renderPending();
 
   $("#oth").hidden = !D.others.length;
   $("#others").innerHTML = D.others.map(o => `<article class="card"><h3>${esc(o.name)}</h3><div class="big">${hm(o.minutes)}</div><p class="muted">${o.sessions} sessioni · media ${hm(o.avg_minutes)} · ultima il ${fd(o.last)}</p></article>`).join("");
@@ -203,6 +204,50 @@ function renderRest() {
     ...D.tennis.changes.map(s => ({date: s.date, time: s.time, c: "var(--warn)", t: "Corde cambiate – " + esc(s.racket)}))
   ].sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time)).slice(0, 10);
   $("#recent").innerHTML = items.map(i => `<li><span><i style="background:${i.c}"></i>${i.t}</span><span class="muted">${fd(i.date)}</span></li>`).join("");
+}
+
+const tok = () => { try { return localStorage.getItem("gh_token") || ""; } catch (e) { return ""; } };
+async function gh(path, opt = {}) {
+  const r = await fetch("https://api.github.com/repos/" + D.repo + path, {...opt, headers: {"Authorization": "Bearer " + tok(), "Accept": "application/vnd.github+json", ...(opt.headers || {})}});
+  if (!r.ok) throw new Error(r.status + " " + (await r.text()).slice(0, 120));
+  return r.status === 204 ? null : r.json();
+}
+async function decide(title, choice) {
+  const f = await gh("/contents/config.json");
+  const cfg = JSON.parse(decodeURIComponent(escape(atob(f.content.replace(/\n/g, "")))));
+  cfg.decisions = cfg.decisions || {};
+  cfg.decisions[title] = choice;
+  const body = btoa(unescape(encodeURIComponent(JSON.stringify(cfg, null, 2) + "\n")));
+  const json = {"Content-Type": "application/json"};
+  await gh("/contents/config.json", {method: "PUT", headers: json, body: JSON.stringify({message: "Decisione: " + title + " → " + choice, content: body, sha: f.sha})});
+  try { await gh("/actions/workflows/dashboard.yml/dispatches", {method: "POST", headers: json, body: JSON.stringify({ref: "main"})}); } catch (e) { /* si aggiorna comunque entro 2 ore */ }
+}
+async function onDecide(i, choice) {
+  const g = D.pending[i], row = document.getElementById("pr" + i), msg = $("#pmsg");
+  if (EMBEDDED) { row.remove(); msg.textContent = "Demo: la scelta non viene salvata."; return; }
+  if (!tok()) { $("#tokbox").hidden = false; msg.textContent = "Inserisci prima il token GitHub (una volta sola)."; return; }
+  row.style.opacity = .5;
+  try {
+    await decide(g.title, choice);
+    row.remove();
+    msg.textContent = "Salvato: “" + g.title + "” → " + choice + ". I dati si aggiornano tra uno o due minuti.";
+  } catch (e) { row.style.opacity = 1; msg.textContent = "Errore: " + e.message; }
+}
+function renderPending() {
+  const pe = $("#pending");
+  if (!D.pending || !D.pending.length) { pe.hidden = true; return; }
+  pe.hidden = false;
+  const rules = D.cats.filter(c => c.rule);
+  pe.innerHTML = `<h2>Da confermare</h2><p>Questi eventi per tutto il giorno non sono conteggiati. Tocca ✓ per includerli (scegli la categoria) o ✗ per ignorarli. La scelta vale per tutti gli eventi con lo stesso titolo.</p>
+    <div id="plist">${D.pending.map((g, i) => `<div class="pr" id="pr${i}"><div class="pt"><b>${esc(g.title)}</b><span class="muted">${g.count > 1 ? g.count + " eventi · " + fd(g.first) + " – " + fd(g.last) : fd(g.first)}</span></div>
+      <select id="ps${i}" aria-label="Categoria">${rules.map(c => `<option${c.name === g.suggest ? " selected" : ""}>${esc(c.name)}</option>`).join("")}</select>
+      <button class="rb ok" data-i="${i}" aria-label="Includi">✓</button><button class="rb no" data-i="${i}" aria-label="Ignora">✗</button></div>`).join("")}</div>
+    <p class="muted" id="pmsg"></p>
+    <div id="tokbox" hidden><p class="muted">Per salvare con un tocco serve un token GitHub, da inserire una sola volta (resta solo in questo browser). Crealo su <a href="https://github.com/settings/personal-access-tokens/new" rel="noopener">github.com/settings/personal-access-tokens/new</a>: accesso solo a questo repository, permessi <b>Contents</b> e <b>Actions</b> in lettura e scrittura.</p>
+      <input id="tokin" type="password" placeholder="github_pat_…" autocomplete="off"> <button class="tab" id="toksave">Salva token</button></div>`;
+  pe.querySelectorAll(".rb.ok").forEach(b => b.onclick = () => onDecide(+b.dataset.i, $("#ps" + b.dataset.i).value));
+  pe.querySelectorAll(".rb.no").forEach(b => b.onclick = () => onDecide(+b.dataset.i, "ignora"));
+  $("#toksave").onclick = () => { try { localStorage.setItem("gh_token", $("#tokin").value.trim()); } catch (e) { /* ignora */ } $("#tokbox").hidden = true; $("#pmsg").textContent = "Token salvato: ora tocca ✓ o ✗."; };
 }
 
 function render() {
