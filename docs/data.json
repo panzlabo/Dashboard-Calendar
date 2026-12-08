@@ -1,6 +1,6 @@
 {
- "generated_at": "2026-12-07T23:44+00:00",
- "today": "2026-12-07",
+ "generated_at": "2026-12-08T10:46+00:00",
+ "today": "2026-12-08",
  "cats": [
   {
    "name": "Acquagym",
@@ -110,10 +110,10 @@
     "start": "2026-09-07",
     "end": "2026-12-07",
     "price": 325,
-    "status": "current",
+    "status": "closed",
     "total_days": 92,
     "elapsed": 92,
-    "days_left": 0,
+    "days_left": -1,
     "days_to_start": null,
     "entries": 12,
     "special": 1,
@@ -194,10 +194,10 @@
      "sera": 10
     },
     "best_month": "2026-11",
-    "streak_cur": 7,
+    "streak_cur": null,
     "streak_best": 7,
     "last_entry": "2026-12-07",
-    "days_since": 0,
+    "days_since": null,
     "curve": [
      {
       "date": "2026-10-27",
@@ -254,11 +254,11 @@
     "start": "2026-12-08",
     "end": "2028-04-08",
     "price": 990,
-    "status": "future",
+    "status": "current",
     "total_days": 488,
-    "elapsed": 0,
-    "days_left": 488,
-    "days_to_start": 1,
+    "elapsed": 1,
+    "days_left": 487,
+    "days_to_start": null,
     "entries": 0,
     "special": 0,
     "minutes": 0,
@@ -266,12 +266,12 @@
     "longest": 0,
     "cost_per_entry": null,
     "cost_per_hour": null,
-    "per_week": 0,
+    "per_week": 0.0,
     "pace": 1.5,
-    "projected_entries": 105,
-    "projected_minutes": 3137,
-    "projected_cost": 9.47,
-    "projected_cost_hour": 18.93,
+    "projected_entries": 104,
+    "projected_minutes": 3131,
+    "projected_cost": 9.49,
+    "projected_cost_hour": 18.97,
     "targets": [
      {
       "target": 10,
@@ -297,7 +297,14 @@
     "single_entry_price": null,
     "break_even_entries": null,
     "saving": null,
-    "months": [],
+    "months": [
+     {
+      "key": "2026-12",
+      "entries": 0,
+      "minutes": 0,
+      "special": 0
+     }
+    ],
     "weekday": [
      0,
      0,
@@ -313,21 +320,21 @@
      "sera": 0
     },
     "best_month": null,
-    "streak_cur": null,
+    "streak_cur": 0,
     "streak_best": 0,
     "last_entry": null,
     "days_since": null,
     "curve": []
    }
   ],
-  "main": 0,
+  "main": 1,
   "totals": {
-   "spent": 325,
+   "spent": 1315,
    "paid": 1315,
    "entries": 12,
    "minutes": 272,
-   "cost_per_entry": 27.08,
-   "cost_per_hour": 71.69
+   "cost_per_entry": 109.58,
+   "cost_per_hour": 290.07
   },
   "recent_pace": 1.5
  },
