@@ -1,6 +1,6 @@
 {
- "generated_at": "2026-12-09T11:02+00:00",
- "today": "2026-12-09",
+ "generated_at": "2026-12-10T02:52+00:00",
+ "today": "2026-12-10",
  "cats": [
   {
    "name": "Acquagym",
@@ -35,7 +35,15 @@
  ],
  "config_url": "https://github.com/panzlabo/Dashboard-Calendar/edit/main/config.json",
  "repo": "panzlabo/Dashboard-Calendar",
- "pending": [],
+ "pending": [
+  {
+   "title": "No piscina causa freddo + sciatica",
+   "count": 1,
+   "first": "2026-12-09",
+   "last": "2026-12-09",
+   "suggest": "Piscina"
+  }
+ ],
  "pool": {
   "periods": [
    {
@@ -46,7 +54,7 @@
     "status": "closed",
     "total_days": 92,
     "elapsed": 92,
-    "days_left": -2,
+    "days_left": -3,
     "days_to_start": null,
     "entries": 31,
     "special": 2,
@@ -276,8 +284,8 @@
     "price": 990,
     "status": "current",
     "total_days": 488,
-    "elapsed": 2,
-    "days_left": 486,
+    "elapsed": 3,
+    "days_left": 485,
     "days_to_start": null,
     "entries": 0,
     "special": 0,
@@ -285,15 +293,15 @@
     "avg_minutes": 0,
     "longest": 0,
     "daily_cost": 2.03,
-    "remaining_days": 486,
+    "remaining_days": 485,
     "cost_per_entry": null,
     "cost_per_hour": null,
     "per_week": 0.0,
     "pace": 2.38,
     "projected_entries": 165,
-    "projected_minutes": 4947,
-    "projected_cost": 6.0,
-    "projected_cost_hour": 12.01,
+    "projected_minutes": 4937,
+    "projected_cost": 6.02,
+    "projected_cost_hour": 12.03,
     "targets": [
      {
       "target": 10,
