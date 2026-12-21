@@ -1,6 +1,6 @@
 {
- "generated_at": "2026-12-20T04:44+00:00",
- "today": "2026-12-20",
+ "generated_at": "2026-12-21T01:05+00:00",
+ "today": "2026-12-21",
  "cats": [
   {
    "name": "Acquagym",
@@ -54,7 +54,7 @@
     "status": "closed",
     "total_days": 92,
     "elapsed": 92,
-    "days_left": -13,
+    "days_left": -14,
     "days_to_start": null,
     "entries": 31,
     "special": 2,
@@ -284,8 +284,8 @@
     "price": 990,
     "status": "current",
     "total_days": 488,
-    "elapsed": 13,
-    "days_left": 475,
+    "elapsed": 14,
+    "days_left": 474,
     "days_to_start": null,
     "entries": 2,
     "special": 0,
@@ -293,15 +293,15 @@
     "avg_minutes": 25,
     "longest": 25,
     "daily_cost": 2.03,
-    "remaining_days": 475,
+    "remaining_days": 474,
     "cost_per_entry": 495.0,
     "cost_per_hour": 1188.0,
-    "per_week": 1.08,
+    "per_week": 1.0,
     "pace": 2.38,
     "projected_entries": 163,
-    "projected_minutes": 4079,
-    "projected_cost": 6.07,
-    "projected_cost_hour": 14.56,
+    "projected_minutes": 4071,
+    "projected_cost": 6.08,
+    "projected_cost_hour": 14.59,
     "targets": [
      {
       "target": 10,
@@ -355,7 +355,7 @@
     "streak_cur": 2,
     "streak_best": 2,
     "last_entry": "2026-12-14",
-    "days_since": 6,
+    "days_since": 7,
     "curve": [
      {
       "date": "2026-12-13",
