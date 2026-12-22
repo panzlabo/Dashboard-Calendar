@@ -1,6 +1,6 @@
 {
- "generated_at": "2026-12-21T01:05+00:00",
- "today": "2026-12-21",
+ "generated_at": "2026-12-22T02:03+00:00",
+ "today": "2026-12-22",
  "cats": [
   {
    "name": "Acquagym",
@@ -54,7 +54,7 @@
     "status": "closed",
     "total_days": 92,
     "elapsed": 92,
-    "days_left": -14,
+    "days_left": -15,
     "days_to_start": null,
     "entries": 31,
     "special": 2,
@@ -284,43 +284,43 @@
     "price": 990,
     "status": "current",
     "total_days": 488,
-    "elapsed": 14,
-    "days_left": 474,
+    "elapsed": 15,
+    "days_left": 473,
     "days_to_start": null,
-    "entries": 2,
+    "entries": 3,
     "special": 0,
-    "minutes": 50,
+    "minutes": 75,
     "avg_minutes": 25,
     "longest": 25,
     "daily_cost": 2.03,
-    "remaining_days": 474,
-    "cost_per_entry": 495.0,
-    "cost_per_hour": 1188.0,
-    "per_week": 1.0,
-    "pace": 2.38,
-    "projected_entries": 163,
-    "projected_minutes": 4071,
-    "projected_cost": 6.08,
-    "projected_cost_hour": 14.59,
+    "remaining_days": 473,
+    "cost_per_entry": 330.0,
+    "cost_per_hour": 792.0,
+    "per_week": 1.4,
+    "pace": 2.25,
+    "projected_entries": 155,
+    "projected_minutes": 3876,
+    "projected_cost": 6.39,
+    "projected_cost_hour": 15.33,
     "targets": [
      {
       "target": 10,
-      "missing": 97,
+      "missing": 96,
       "per_week": 1.4
      },
      {
       "target": 8,
-      "missing": 122,
+      "missing": 121,
       "per_week": 1.8
      },
      {
       "target": 6,
-      "missing": 163,
+      "missing": 162,
       "per_week": 2.4
      },
      {
       "target": 5,
-      "missing": 196,
+      "missing": 195,
       "per_week": 2.9
      }
     ],
@@ -330,15 +330,15 @@
     "months": [
      {
       "key": "2026-12",
-      "entries": 2,
-      "minutes": 50,
+      "entries": 3,
+      "minutes": 75,
       "special": 0,
-      "cum_entries": 2,
-      "cum_cost": 495.0
+      "cum_entries": 3,
+      "cum_cost": 330.0
      }
     ],
     "weekday": [
-     1,
+     2,
      0,
      0,
      0,
@@ -349,13 +349,13 @@
     "daypart": {
      "mattina": 0,
      "pomeriggio": 1,
-     "sera": 1
+     "sera": 2
     },
     "best_month": "2026-12",
-    "streak_cur": 2,
-    "streak_best": 2,
-    "last_entry": "2026-12-14",
-    "days_since": 7,
+    "streak_cur": 3,
+    "streak_best": 3,
+    "last_entry": "2026-12-21",
+    "days_since": 1,
     "curve": [
      {
       "date": "2026-12-13",
@@ -364,13 +364,17 @@
      {
       "date": "2026-12-14",
       "cost": 495.0
+     },
+     {
+      "date": "2026-12-21",
+      "cost": 330.0
      }
     ],
     "benchmark": {
      "name": "Parziale",
      "cost_per_entry": 10.48,
      "entries_needed": 95,
-     "missing": 93,
+     "missing": 92,
      "per_week": 1.4
     }
    }
@@ -382,12 +386,12 @@
    "days_all": 580,
    "days_started": 580,
    "daily_all": 2.27,
-   "entries": 33,
-   "minutes": 823,
-   "cost_per_entry": 39.85,
-   "cost_per_hour": 95.87
+   "entries": 34,
+   "minutes": 848,
+   "cost_per_entry": 38.68,
+   "cost_per_hour": 93.04
   },
-  "recent_pace": 2.38
+  "recent_pace": 2.25
  },
  "others": [],
  "sessions": [
@@ -650,6 +654,14 @@
   {
    "date": "2026-12-14",
    "time": "19:00",
+   "minutes": 25,
+   "cat": "Piscina",
+   "pool": true,
+   "special": false
+  },
+  {
+   "date": "2026-12-21",
+   "time": "21:12",
    "minutes": 25,
    "cat": "Piscina",
    "pool": true,
