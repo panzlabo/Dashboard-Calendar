@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-12-24T00:10+00:00",
+ "generated_at": "2026-12-24T17:10+00:00",
  "today": "2026-12-24",
  "cats": [
   {
@@ -687,15 +687,24 @@
    "pool": false,
    "special": false,
    "racket": "Wilson profile aire shell nera e viola"
+  },
+  {
+   "date": "2026-12-24",
+   "time": "17:16",
+   "minutes": 60,
+   "cat": "Tennis",
+   "pool": false,
+   "special": false,
+   "racket": "Wilson profile aire shell nera e viola"
   }
  ],
  "tennis": {
   "rackets": [
    {
     "name": "Wilson profile aire shell nera e viola",
-    "sessions": 1,
-    "hours_total": 1.0,
-    "hours_since_strings": 1.0,
+    "sessions": 2,
+    "hours_total": 2.0,
+    "hours_since_strings": 2.0,
     "last_strings": null,
     "cycle": "inizio",
     "limit": 15,
@@ -707,6 +716,13 @@
    {
     "date": "2026-12-06",
     "time": "08:35",
+    "minutes": 60,
+    "racket": "Wilson profile aire shell nera e viola",
+    "activity": "Tennis"
+   },
+   {
+    "date": "2026-12-24",
+    "time": "17:16",
     "minutes": 60,
     "racket": "Wilson profile aire shell nera e viola",
     "activity": "Tennis"
