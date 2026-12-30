@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-12-30T05:58+00:00",
+ "generated_at": "2026-12-30T20:39+00:00",
  "today": "2026-12-30",
  "cats": [
   {
@@ -287,40 +287,40 @@
     "elapsed": 23,
     "days_left": 465,
     "days_to_start": null,
-    "entries": 4,
+    "entries": 5,
     "special": 0,
-    "minutes": 100,
+    "minutes": 125,
     "avg_minutes": 25,
     "longest": 25,
     "daily_cost": 2.03,
     "remaining_days": 465,
-    "cost_per_entry": 247.5,
-    "cost_per_hour": 594.0,
-    "per_week": 1.22,
-    "pace": 2.0,
-    "projected_entries": 137,
-    "projected_minutes": 3421,
-    "projected_cost": 7.23,
-    "projected_cost_hour": 17.36,
+    "cost_per_entry": 198.0,
+    "cost_per_hour": 475.2,
+    "per_week": 1.52,
+    "pace": 2.12,
+    "projected_entries": 146,
+    "projected_minutes": 3654,
+    "projected_cost": 6.77,
+    "projected_cost_hour": 16.26,
     "targets": [
      {
       "target": 10,
-      "missing": 95,
+      "missing": 94,
       "per_week": 1.4
      },
      {
       "target": 8,
-      "missing": 120,
+      "missing": 119,
       "per_week": 1.8
      },
      {
       "target": 6,
-      "missing": 161,
+      "missing": 160,
       "per_week": 2.4
      },
      {
       "target": 5,
-      "missing": 194,
+      "missing": 193,
       "per_week": 2.9
      }
     ],
@@ -330,17 +330,17 @@
     "months": [
      {
       "key": "2026-12",
-      "entries": 4,
-      "minutes": 100,
+      "entries": 5,
+      "minutes": 125,
       "special": 0,
-      "cum_entries": 4,
-      "cum_cost": 247.5
+      "cum_entries": 5,
+      "cum_cost": 198.0
      }
     ],
     "weekday": [
      2,
      0,
-     1,
+     2,
      0,
      0,
      0,
@@ -349,13 +349,13 @@
     "daypart": {
      "mattina": 0,
      "pomeriggio": 2,
-     "sera": 2
+     "sera": 3
     },
     "best_month": "2026-12",
-    "streak_cur": 3,
-    "streak_best": 3,
-    "last_entry": "2026-12-23",
-    "days_since": 7,
+    "streak_cur": 4,
+    "streak_best": 4,
+    "last_entry": "2026-12-30",
+    "days_since": 0,
     "curve": [
      {
       "date": "2026-12-13",
@@ -372,13 +372,17 @@
      {
       "date": "2026-12-23",
       "cost": 247.5
+     },
+     {
+      "date": "2026-12-30",
+      "cost": 198.0
      }
     ],
     "benchmark": {
      "name": "Parziale",
      "cost_per_entry": 10.48,
      "entries_needed": 95,
-     "missing": 91,
+     "missing": 90,
      "per_week": 1.4
     }
    }
@@ -390,12 +394,12 @@
    "days_all": 580,
    "days_started": 580,
    "daily_all": 2.27,
-   "entries": 35,
-   "minutes": 873,
-   "cost_per_entry": 37.57,
-   "cost_per_hour": 90.38
+   "entries": 36,
+   "minutes": 898,
+   "cost_per_entry": 36.53,
+   "cost_per_hour": 87.86
   },
-  "recent_pace": 2.0
+  "recent_pace": 2.12
  },
  "others": [],
  "sessions": [
@@ -674,6 +678,14 @@
   {
    "date": "2026-12-23",
    "time": "13:42",
+   "minutes": 25,
+   "cat": "Piscina",
+   "pool": true,
+   "special": false
+  },
+  {
+   "date": "2026-12-30",
+   "time": "19:16",
    "minutes": 25,
    "cat": "Piscina",
    "pool": true,
